@@ -1,0 +1,67 @@
+name: iOS port foundation
+on:
+  pull_request:
+    paths: ['ios/**', '.gitmodules', '.github/workflows/ios-foundation.yml']
+  workflow_dispatch:
+    inputs:
+      full_client:
+        description: Build both complete Simulator clients without launching
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: ios-foundation-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+jobs:
+  source:
+    name: Pinned source, formatter contract, and host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - name: Validate source, apply real overlay outside this checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 ios/tooling/upstream.py fetch-slice "$RUNNER_TEMP/telegram-source"
+          python3 ios/tooling/upstream.py apply "$RUNNER_TEMP/telegram-source"
+          if python3 ios/tooling/upstream.py apply "$RUNNER_TEMP/telegram-source"; then echo "Unexpected second application"; exit 1; fi
+          git -C "$RUNNER_TEMP/telegram-source" diff --check
+          swiftc -frontend -parse "$RUNNER_TEMP/telegram-source/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift"
+          python3 ios/tooling/formatter-proof.py "$RUNNER_TEMP/telegram-source"
+      - name: Test ETGKit independently of network and accounts
+        run: swift test --package-path ios/ETGKit
+  simulator:
+    name: ETGKit XCTest on iPhone simulator
+    runs-on: xcode-27
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - run: bash ios/tooling/simulator-tests.sh
+  full-simulator:
+    name: Unmodified upstream then ETG client (Simulator, no launch)
+    if: (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.full_client)
+    runs-on: xcode-27
+    timeout-minutes: 95
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - run: bash ios/tooling/full-simulator.sh

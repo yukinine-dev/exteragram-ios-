@@ -1,0 +1,3 @@
+"ETG_APPEARANCE" = "Appearance";
+"ETG_SECONDS" = "Show seconds in message times";
+"ETG_SECONDS_FOOTER" = "Changes how chat timestamps appear on this device. Reopen the chat to refresh existing bubbles.";
