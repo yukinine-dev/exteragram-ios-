@@ -45,3 +45,7 @@ The draft-PR workflow runs the cheap source and simulator tests on relevant upda
 ## Before any networked or device build
 
 Use your own Telegram API application credentials, independently cleared identity/assets and your own registered bundle IDs. Follow the [pinned upstream build guide](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/README.md) with **your** local configuration and proper Apple signing/profiles for the selected channel. Never paste secrets into a PR or use the simulator fixture for a real connection. Verify matching corresponding source, licenses, privacy disclosures, terms and entitlement scope first. No real login, send action or physical-device installation is part of this phase.
+
+## Build an internal developer-unsigned device archive
+
+See [one-client build checks](docs/CLIENT_BUILD_CHECK.md) for the separate device/simulator commands, CI triggers, archive verification and limitations. Neither the presence of the workflow nor a passing Linux preflight proves an iOS build or produces a signed release.

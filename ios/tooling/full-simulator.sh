@@ -45,12 +45,7 @@ for mode in upstream etg; do
     exe=$(/usr/libexec/PlistBuddy -c 'Print CFBundleExecutable' "$app/Info.plist")
     xcrun vtool -show-build "$app/$exe" | grep -Eq '^[[:space:]]*platform IOSSIMULATOR[[:space:]]*$'
     if [ "$mode" = etg ]; then
-        python3 - "$app/Settings.bundle/Root.plist" <<'PY'
-import plistlib, sys
-p = plistlib.load(open(sys.argv[1], "rb"))
-toggle, = [s for s in p["PreferenceSpecifiers"] if s["Type"] == "PSToggleSwitchSpecifier"]
-assert toggle["Key"] == "etg.appearance.messageTime.showSeconds" and toggle["DefaultValue"] is False
-PY
+        python3 "$root/ios/tooling/settings_contract.py" "$app/Settings.bundle/Root.plist"
     fi
     # Record actual compilation even if starting Apple's simulator is unavailable.
     echo "PASS: $mode compiled as IOSSIMULATOR; install follows"

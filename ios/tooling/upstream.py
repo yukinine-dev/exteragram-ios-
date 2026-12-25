@@ -1,5 +1,7 @@
 #!/usr/bin/env python3
 """Materialize/check a pinned source slice, or apply ETG to a disposable detached checkout."""
+from settings_contract import verify_seconds
+
 import argparse
 import json
 import plistlib
@@ -74,9 +76,7 @@ def verify(path):
     require(config["app"] == "13.5" and config["xcode"] == "27.1" and config["bazel"].split(":")[0] == "9.2.0",
             "Upstream version inputs differ")
     pref = plistlib.loads((IOS / "ETGKit/Settings.bundle/Root.plist").read_bytes())["PreferenceSpecifiers"]
-    toggle, = [v for v in pref if v["Type"] == "PSToggleSwitchSpecifier"]
-    require(toggle["DefaultValue"] is False and toggle["Key"] == "etg.appearance.messageTime.showSeconds",
-            "Unexpected Settings contract")
+    verify_seconds(pref)
     git(path, "apply", "--check", PATCH)
     print(f"PASS: release-13.5 {PIN}; {len(direct)} direct gitlinks; Settings contract; patch applies", flush=True)
 

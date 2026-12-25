@@ -1,0 +1,13 @@
+# Build one client at a time
+The script builds the repository's overlay on the locked official Telegram iOS checkout with its recursive submodules; it never packages the Android tree. On an arm64 Mac with Xcode 27.1 (27A9275), network access, and ample temporary disk space, run **one** at repository root:
+
+```sh
+bash ios/tooling/client-build.sh simulator # install into a new disposable simulator, not launch
+bash ios/tooling/client-build.sh device    # developer-unsigned iOS ARM64 IPA in printed directory
+```
+
+The device product is **not installable as-is**. The build fixture has no working Telegram API credentials; app extensions/watch are omitted. No real account, sign-in, data migration, push, paid feature, or distribution behavior is exercised. No Apple certificates, developer signatures, or provisioning profiles are loaded. The Apple linker may emit ad-hoc Mach-O metadata; this does not authorize an install. For an installable build use your own application identity/API configuration and valid Apple signing/profiles with the [official instructions](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/README.md).
+
+The build uses upstream Make.py, its cached-by-digest Bazel and locked dependency graph; the flags are appended to the disposable checkout only. For device archival the [pinned rules_apple signing implementation](https://github.com/ali-fareed/rules_apple/blob/485016eb5b0948cc17307064e7977a6d68e94046/apple/internal/codesigning_support.bzl) supports deferred signing via `disable_legacy_signing`. Failure to build or verify exits nonzero; the simulator product is never renamed as a device IPA. The build checks ZIP integrity, bundle identity, lack of profiles/extensions, ETG settings, architecture and Apple platform on the main executable and all bundled Mach-Os. Device additionally checks for lack of developer signatures and prints SHA-256. These checks do not imply a functioning messenger.
+
+CI: pushes to the preflight branch run Linux contract checks only. The manual workflow picker works after this workflow exists on the default branch. Before then, an authorized maintainer can explicitly push a fresh lightweight tag `etg-ci-device-<label>` or `etg-ci-simulator-<label>` at the reviewed commit containing this workflow. Each tag requests exactly **one** expensive client build; do not generate tags while editing. Direct local invocation needs no GitHub credentials. On public repositories CI logs the device hash without publishing an archive; on private repositories a successful device archive is retained for one day. [License, identity, and release gates](LICENSING_AND_PROVENANCE.md) still apply before sharing any binary.
