@@ -20,10 +20,21 @@ SLICE = [".gitmodules", "README.md", "versions.json", "Telegram/BUILD",
          NODE + "/BUILD", NODE + "/Sources/StringForMessageTimestampStatus.swift",
          "submodules/TextFormat/Sources/DateFormat.swift",
          "submodules/TelegramCore/Sources/SyncCore/SyncCore_OutgoingScheduleInfoMessageAttribute.swift"]
+# Native Settings entry points plus the unmodified model code used by the host proof.
+PEER = "submodules/TelegramUI/Components/PeerInfo"
+MODEL = "submodules/TelegramUI/Components/Settings/SettingsModel"
+SLICE += ["submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift",
+          PEER + "/PeerInfoScreen/Sources/PeerInfoScreen.swift",
+          PEER + "/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift",
+          PEER + "/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift",
+          PEER + "/ProfileScreen/Sources/Settings/SettingsActions.swift",
+          PEER + "/ProfileScreen/Sources/Settings/SettingsRowViews.swift",
+          MODEL + "/Sources/SettingsRows.swift", MODEL + "/Sources/SettingsSwitch.swift",
+          MODEL + "/Tests/SettingsModelTests.swift"]
 FILES = ["BUILD", "Sources/ETGKit/MessageTimePreference.swift",
          "Settings.bundle/Root.plist", "Settings.bundle/en.lproj/Root.strings",
          "Settings.bundle/ru.lproj/Root.strings"]
-PATCH = IOS / "overlay/0001-message-time-precision.patch"
+PATCHES = [IOS / "overlay/0001-message-time-precision.patch", IOS / "overlay/0002-native-cache-controls.patch"]
 
 def git(path, *args, data=None):
     return subprocess.run(["git", "-C", str(path), *map(str, args)], input=data,
@@ -77,7 +88,7 @@ def verify(path):
     toggle, = [v for v in pref if v["Type"] == "PSToggleSwitchSpecifier"]
     require(toggle["DefaultValue"] is False and toggle["Key"] == "etg.appearance.messageTime.showSeconds",
             "Unexpected Settings contract")
-    git(path, "apply", "--check", PATCH)
+    git(path, "apply", "--check", *PATCHES)
     print(f"PASS: release-13.5 {PIN}; {len(direct)} direct gitlinks; Settings contract; patch applies", flush=True)
 
 def apply(path):
@@ -88,7 +99,7 @@ def apply(path):
     require(not target.exists() and not target.is_symlink(), "ETG module already exists")
     for name in FILES:
         require((IOS / "ETGKit" / name).is_file(), f"Missing overlay source {name}")
-    git(path, "apply", PATCH)
+    git(path, "apply", *PATCHES)
     for name in FILES:
         dst = target / name
         dst.parent.mkdir(parents=True, exist_ok=True)

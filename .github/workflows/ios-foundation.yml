@@ -36,6 +36,7 @@ jobs:
           git -C "$RUNNER_TEMP/telegram-source" diff --check
           swiftc -frontend -parse "$RUNNER_TEMP/telegram-source/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/Sources/StringForMessageTimestampStatus.swift"
           python3 ios/tooling/formatter-proof.py "$RUNNER_TEMP/telegram-source"
+          python3 ios/tooling/cache-settings-proof.py "$RUNNER_TEMP/telegram-source"
       - name: Test ETGKit independently of network and accounts
         run: swift test --package-path ios/ETGKit
   simulator:
