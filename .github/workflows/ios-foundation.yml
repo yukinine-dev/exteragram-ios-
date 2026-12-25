@@ -1,0 +1,107 @@
+name: iOS port foundation
+on:
+  pull_request:
+    paths: ['ios/**', '.gitmodules', '.github/workflows/ios-foundation.yml']
+  workflow_dispatch:
+    inputs:
+      full_client:
+        description: Build both complete Simulator clients without launching
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  # Keep a scarce full-build runner alive; GitHub coalesces pending revisions.
+  # Separate quick and full manual checks so a quick dispatch cannot cancel a full one.
+  group: ios-foundation-${{ github.event.pull_request.number || github.ref }}-${{ inputs.full_client && 'manual-full' || 'checks' }}
+  cancel-in-progress: ${{ !(github.head_ref == 'ios/port-foundation' && github.event.pull_request.head.repo.full_name == github.repository) && !inputs.full_client }}
+jobs:
+  source:
+    name: Pinned source, formatter contract, and host tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - name: Check full-simulator lane selection (offline fixtures, no Xcode)
+        run: python3 ios/tooling/test_simulator_lanes.py
+      - name: Validate source, apply real overlay outside this checkout
+        shell: bash
+        run: |
+          set -euo pipefail
+          bash ios/tooling/proof-suite.sh "$RUNNER_TEMP/telegram-source"
+      - name: Test ETGKit independently of network and accounts
+        run: swift test --package-path ios/ETGKit
+  simulator:
+    name: ETGKit XCTest · ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: macos-26, lane: stable, label: 'iPhone 17 / iOS 26.5 / arm64'}
+          - {runner: macos-15-intel, lane: intel, label: 'iPhone 16 Pro Max / iOS 18.5 / Intel'}
+    runs-on: ${{ matrix.runner }}
+    env:
+      ETG_TEST_LANE: ${{ matrix.lane }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - run: bash ios/tooling/simulator-tests.sh
+  stock_client:
+    name: Stock · pinned Telegram (Simulator, no launch)
+    if: (github.event_name == 'pull_request' && github.head_ref == 'ios/port-foundation' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.full_client)
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      ETG_CI_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.ETG_CI_EXPECTED_SHA }}
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - run: bash ios/tooling/full-simulator.sh upstream
+  etg_client:
+    name: Port · ETG (Simulator, no launch)
+    needs: stock_client
+    runs-on: xcode-27
+    timeout-minutes: 180
+    env:
+      ETG_CI_EXPECTED_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          ref: ${{ env.ETG_CI_EXPECTED_SHA }}
+          persist-credentials: false
+          submodules: false
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - run: bash ios/tooling/full-simulator.sh etg
+  # Preserve the original combined check. A skipped ETG job is not a pass.
+  full-simulator:
+    name: Unmodified upstream then ETG client (Simulator, no launch)
+    needs: [stock_client, etg_client]
+    if: always() && ((github.event_name == 'pull_request' && github.head_ref == 'ios/port-foundation' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.full_client))
+    runs-on: ubuntu-24.04
+    timeout-minutes: 2
+    steps:
+      - name: Require both real Simulator installations at this revision
+        env:
+          STOCK_RESULT: ${{ needs.stock_client.result }}
+          ETG_RESULT: ${{ needs.etg_client.result }}
+        run: test "$STOCK_RESULT" = success && test "$ETG_RESULT" = success

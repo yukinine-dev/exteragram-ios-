@@ -1,0 +1,136 @@
+diff --git a/submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift b/submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift
+index bcddcc9..f033e76 100644
+--- a/submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift	
++++ b/submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift	
+@@ -643,6 +643,13 @@ private func dataAndStorageControllerEntries(context: AccountContext, state: Dat
+     return entries
+ }
+ 
++/// Both Settings shortcuts share the stock storage manager for the active account.
++public func etgStorageUsageController(context: AccountContext) -> ViewController {
++    return StorageUsageScreen(context: context, makeStorageUsageExceptionsScreen: { category in
++        return storageUsageExceptionsScreen(context: context, category: category)
++    })
++}
++
+ public func dataAndStorageController(context: AccountContext, focusOnItemTag: DataAndStorageEntryTag? = nil) -> ViewController {
+     let initialState = DataAndStorageControllerState()
+     let statePromise = ValuePromise(initialState, ignoreRepeated: true)
+@@ -767,9 +774,7 @@ public func dataAndStorageController(context: AccountContext, focusOnItemTag: Da
+     })
+     
+     let arguments = DataAndStorageControllerArguments(openStorageUsage: {
+-        pushControllerImpl?(StorageUsageScreen(context: context, makeStorageUsageExceptionsScreen: { category in
+-            return storageUsageExceptionsScreen(context: context, category: category)
+-        }))
++        pushControllerImpl?(etgStorageUsageController(context: context))
+     }, openNetworkUsage: {
+         let mediaAutoDownloadSettings = context.sharedContext.accountManager.sharedData(keys: [ApplicationSpecificSharedDataKeys.automaticMediaDownloadSettings])
+         |> map { sharedData -> MediaAutoDownloadSettings in
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
+index 939eafa..917bedd 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreen.swift
+@@ -178,6 +178,7 @@ enum PeerInfoSettingsSection {
+     case privacyAndSecurity
+     case passwordSetup
+     case dataAndStorage
++    case storageUsage
+     case appearance
+     case language
+     case stickers
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
+index fc2a50f..ae9a617 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift
+@@ -154,6 +154,8 @@ extension PeerInfoScreenNode {
+             push(controller)
+         case .dataAndStorage:
+             push(dataAndStorageController(context: self.context))
++        case .storageUsage:
++            push(etgStorageUsageController(context: self.context))
+         case .appearance:
+             push(themeSettingsController(context: self.context))
+         case .language:
+diff --git a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
+index db6637d..9c1683e 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift
+@@ -276,6 +276,9 @@ func settingsItems(data: PeerInfoScreenData?, context: AccountContext, presentat
+     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 2, text: presentationData.strings.Settings_ChatSettings, icon: PresentationResourcesSettings.dataAndStorage, action: {
+         interaction.openSettings(.dataAndStorage)
+     }))
++    items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 7, text: presentationData.strings.ChatSettings_Cache, icon: PresentationResourcesSettings.storageUsage, action: {
++        interaction.openSettings(.storageUsage)
++    }))
+     items[.advanced]!.append(PeerInfoScreenDisclosureItem(id: 3, text: presentationData.strings.Settings_Appearance, icon: PresentationResourcesSettings.appearance, action: {
+         interaction.openSettings(.appearance)
+     }))
+diff --git a/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift b/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift
+index da76cf7..6d75ad0 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsActions.swift
+@@ -38,6 +38,7 @@ enum SettingsDestination {
+     case privacyAndSecurity
+     case passwordSetup
+     case dataAndStorage
++    case storageUsage
+     case appearance
+     case language
+     case premium
+@@ -208,6 +209,8 @@ extension SettingsScreen {
+             self.trimPush(context.sharedContext.makeSetupTwoFactorAuthController(context: context))
+         case .dataAndStorage:
+             self.trimPush(dataAndStorageController(context: context))
++        case .storageUsage:
++            self.trimPush(etgStorageUsageController(context: context))
+         case .appearance:
+             self.trimPush(themeSettingsController(context: context))
+         case .language:
+diff --git a/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift b/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift
+index d1f97fd..a45a000 100644
+--- a/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift
++++ b/submodules/TelegramUI/Components/PeerInfo/ProfileScreen/Sources/Settings/SettingsRowViews.swift
+@@ -213,6 +213,8 @@ enum SettingsRowBuilder {
+                     cardRows.append(disclosure("privacy", icon: PresentationResourcesSettings.security, title: strings.Settings_PrivacySettings, destination: .privacyAndSecurity))
+                 case .dataAndStorage:
+                     cardRows.append(disclosure("dataAndStorage", icon: PresentationResourcesSettings.dataAndStorage, title: strings.Settings_ChatSettings, destination: .dataAndStorage))
++                case .storageUsage:
++                    cardRows.append(disclosure("storageUsage", icon: PresentationResourcesSettings.storageUsage, title: strings.ChatSettings_Cache, destination: .storageUsage))
+                 case .appearance:
+                     cardRows.append(disclosure("appearance", icon: PresentationResourcesSettings.appearance, title: strings.Settings_Appearance, destination: .appearance))
+                 case let .powerSaving(isOn):
+diff --git a/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift b/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
+index a1e5ad4..639c071 100644
+--- a/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
++++ b/submodules/TelegramUI/Components/Settings/SettingsModel/Sources/SettingsRows.swift
+@@ -119,6 +119,7 @@ public enum SettingsRow: Equatable {
+     case notifications(warning: Bool)
+     case privacy
+     case dataAndStorage
++    case storageUsage
+     case appearance
+     case powerSaving(isOn: Bool)
+     case language
+@@ -211,7 +212,7 @@ public func settingsSections(_ f: SettingsFacts) -> [(section: SettingsSection,
+     shortcuts.append(.chatFolders)
+     rows[.shortcuts] = shortcuts
+ 
+-    rows[.advanced] = [.notifications(warning: f.notificationsWarning), .privacy, .dataAndStorage, .appearance, .powerSaving(isOn: f.powerSavingOn), .language]
++    rows[.advanced] = [.notifications(warning: f.notificationsWarning), .privacy, .dataAndStorage, .storageUsage, .appearance, .powerSaving(isOn: f.powerSavingOn), .language]
+ 
+     var payment: [SettingsRow] = []
+     let showsPremium = !f.premiumDisabled || f.contextIsPremium
+diff --git a/submodules/TelegramUI/Components/Settings/SettingsModel/Tests/SettingsModelTests.swift b/submodules/TelegramUI/Components/Settings/SettingsModel/Tests/SettingsModelTests.swift
+index 06ae938..05e3b2f 100644
+--- a/submodules/TelegramUI/Components/Settings/SettingsModel/Tests/SettingsModelTests.swift
++++ b/submodules/TelegramUI/Components/Settings/SettingsModel/Tests/SettingsModelTests.swift
+@@ -78,7 +78,7 @@ final class SettingsModelTests: XCTestCase {
+         var f = self.facts()
+         f.notificationsWarning = true
+         f.powerSavingOn = true
+-        XCTAssertEqual(self.rows(f, in: .advanced), [.notifications(warning: true), .privacy, .dataAndStorage, .appearance, .powerSaving(isOn: true), .language])
++        XCTAssertEqual(self.rows(f, in: .advanced), [.notifications(warning: true), .privacy, .dataAndStorage, .storageUsage, .appearance, .powerSaving(isOn: true), .language])
+     }
+ 
+     func testPaymentRowsFollowPremiumDisabledAndBalances() {

@@ -1,0 +1,87 @@
+name: iOS client build check
+on:
+  push:
+    branches:
+      - ios/device-build-preflight
+      - ios/tinylid-licensed-pin
+      - ios/integration-review
+    tags:
+      - 'etg-ci-device-*'
+      - 'etg-ci-simulator-*'
+  pull_request:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Build one full client without launching or signing for distribution
+        type: choice
+        options: [device, simulator]
+        required: true
+permissions:
+  contents: read
+jobs:
+  contracts:
+    if: github.event_name != 'pull_request' || ((github.event.label.name == 'etg-ci-device' || github.event.label.name == 'etg-ci-simulator') && github.event.pull_request.head.ref == 'ios/port-foundation' && github.event.pull_request.head.repo.full_name == github.repository)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - run: |
+          set -eu
+          bash -n ios/tooling/client-build.sh
+          bash -n ios/tooling/full-simulator.sh
+          python3 ios/tooling/test_settings_contract.py
+          python3 ios/tooling/settings_contract.py ios/ETGKit/Settings.bundle/Root.plist
+          # Refuse an ordinary Linux host before any checkout/download.
+          rc=0; bash ios/tooling/client-build.sh device || rc=$?
+          test "$rc" = 2
+          bash ios/tooling/proof-suite.sh "$RUNNER_TEMP/upstream"
+          swift test --package-path ios/ETGKit
+      - name: Test licensed TinyLID revision and unchanged C ABI/model
+        run: |
+          set -eu
+          python3 ios/tooling/tinylid_upgrade.py test-checkout "$RUNNER_TEMP/tinylid"
+          rustc --version
+          cargo test --manifest-path "$RUNNER_TEMP/tinylid/Cargo.toml" --locked --offline --features c-api
+          cargo rustc --manifest-path "$RUNNER_TEMP/tinylid/Cargo.toml" --locked --offline --release --no-default-features --features std,c-api --lib --crate-type staticlib
+  client:
+    needs: contracts
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.event_name == 'pull_request'
+    runs-on: xcode-27
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          sparse-checkout: |
+            ios
+            .github/workflows
+      - id: client
+        env:
+          REQUESTED: ${{ inputs.platform }}
+          REQUEST_LABEL: ${{ github.event.label.name }}
+        run: |
+          set -eu
+          case "$REQUEST_LABEL:$GITHUB_REF" in
+            etg-ci-device:*|:refs/tags/etg-ci-device-*) platform=device ;;
+            etg-ci-simulator:*|:refs/tags/etg-ci-simulator-*) platform=simulator ;;
+            *) platform="$REQUESTED" ;;
+          esac
+          bash ios/tooling/client-build.sh "$platform"
+      # A public Actions artifact is redistributable. Do not publish it
+      # while dependency/branding/source gates in the source manifest are open.
+      - name: Retain the device build only on private repositories
+        if: github.event.repository.private == true && steps.client.outputs.device_ipa != ''
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: ETG-device-developer-unsigned
+          path: ${{ steps.client.outputs.device_ipa }}
+          if-no-files-found: error
+          retention-days: 1

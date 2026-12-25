@@ -1,0 +1,44 @@
+diff --git a/submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift b/submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift
+index 82ac96d..60385f6 100644
+--- a/submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift
++++ b/submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift
+@@ -1,4 +1,5 @@
+ import Foundation
++import CoreFoundation
+ import UIKit
+ import Display
+ import TelegramPresentationData
+@@ -15,6 +16,15 @@ import SearchBarNode
+ import TabSelectionRecognizer
+ import TabBarLayout
+ 
++// Device-local appearance option. A missing or malformed value keeps upstream behavior.
++func etgHideNavigationBarLabels(defaults: UserDefaults = .standard) -> Bool {
++    guard let value = defaults.object(forKey: "etg.appearance.hideNavigationBarLabels") as? NSNumber,
++          CFGetTypeID(value) == CFBooleanGetTypeID() else {
++        return false
++    }
++    return value.boolValue
++}
++
+ /// The items VoiceOver may reach: while search is active every item but the selected one is faded out.
+ func tabBarAccessibleItemIds<Id: Hashable>(ids: [Id], selectedId: Id?, isSearchActive: Bool) -> [Id] {
+     if !isSearchActive {
+@@ -997,7 +1007,7 @@ public final class TabBarComponent: Component {
+                         item: item,
+                         theme: component.theme,
+                         isSearchActive: search?.isActive == true,
+-                        showsTitle: !component.isCompact,
++                        showsTitle: !component.isCompact && !etgHideNavigationBarLabels(),
+                         isSelected: false,
+                         tintSelectedItem: component.tintSelectedItem,
+                         isSystemLayout: isSystemLayout,
+@@ -1012,7 +1022,7 @@ public final class TabBarComponent: Component {
+                         item: item,
+                         theme: component.theme,
+                         isSearchActive: search?.isActive == true,
+-                        showsTitle: !component.isCompact,
++                        showsTitle: !component.isCompact && !etgHideNavigationBarLabels(),
+                         isSelected: true,
+                         tintSelectedItem: component.tintSelectedItem,
+                         isSystemLayout: isSystemLayout,

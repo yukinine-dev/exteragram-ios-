@@ -1,0 +1,36 @@
+diff --git a/submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift b/submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift
+index ac7f54b..85ed94a 100644
+--- a/submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift
++++ b/submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift
+@@ -1,4 +1,5 @@
+ import Foundation
++import CoreFoundation
+ import UIKit
+ import AsyncDisplayKit
+ import Display
+@@ -24,6 +25,16 @@ import PremiumUI
+ import LottieComponent
+ import BundleIconComponent
+ 
++// Only applies to default, decorative greetings. Keep business intros unchanged.
++private func etgHideDefaultGreetingSticker(hasBusinessIntro: Bool, defaults: UserDefaults = .standard) -> Bool {
++    guard !hasBusinessIntro,
++          let value = defaults.object(forKey: "etg.appearance.disableGreetingSticker") as? NSNumber,
++          CFGetTypeID(value) == CFBooleanGetTypeID() else {
++        return false
++    }
++    return value.boolValue
++}
++
+ private protocol ChatEmptyNodeContent {
+     func updateLayout(interfaceState: ChatPresentationInterfaceState, subject: ChatEmptyNode.Subject, size: CGSize, leftInset: CGFloat, rightInset: CGFloat, transition: ContainedViewLayoutTransition) -> CGSize
+ }
+@@ -1683,7 +1694,7 @@ public final class ChatEmptyNode: ASDisplayNode {
+                         if peer.isDeleted || peer.botInfo != nil || peer.flags.contains(.isSupport) || peer.isScam || interfaceState.peerIsBlocked {
+                             contentType = .regular
+                         } else {
+-                            contentType = .greeting
++                            contentType = etgHideDefaultGreetingSticker(hasBusinessIntro: interfaceState.businessIntro != nil) ? .regular : .greeting
+                             if interfaceState.businessIntro != nil {
+                                 displayAttachedDescription = true
+                             }
