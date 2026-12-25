@@ -1,14 +1,31 @@
 #!/bin/bash
 # Builds only for Apple Simulator. Never launches a network client or exports a distributable IPA.
 set -euo pipefail
+# No argument preserves the local warm upstream→ETG build. CI runs one lane per job.
+case "$#:${1-}" in
+    0:) modes=(upstream etg) ;;
+    1:upstream|1:etg) modes=("$1") ;;
+    *) echo 'Usage: bash ios/tooling/full-simulator.sh [upstream|etg]' >&2; exit 64 ;;
+esac
 test "$(uname -s)/$(uname -m)" = Darwin/arm64 || { echo "An arm64 Mac is required." >&2; exit 2; }
 export DEVELOPER_DIR=/Applications/Xcode_27.1.app/Contents/Developer
 xcodebuild -version | grep -Fx 'Build version 27A9275'
 root=$(git rev-parse --show-toplevel)
+revision=$(git -C "$root" rev-parse HEAD)
+if [ -n "${ETG_CI_EXPECTED_SHA:-}" ] && [ "$revision" != "$ETG_CI_EXPECTED_SHA" ]; then
+    echo 'STOP: checkout differs from the requested revision' >&2; exit 1
+fi
+printf 'Full Simulator check at %s: %s\n' "$revision" "${modes[*]}"
 tmp=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/etg-full.XXXXXX")
 free_kib=$(df -Pk "$tmp" | awk 'END{print $4}')
 echo "Free space at start: $free_kib KiB (project safety floor: 12 GiB, not a build-size guarantee)"
 if [ "$free_kib" -lt 12582912 ]; then echo "STOP: insufficient temporary disk space to start the full client build" >&2; exit 2; fi
+# Resolve the exact runtime/device before a cold build, but do not boot it during compilation.
+udid=
+cleanup_sim() { if [ -n "$udid" ]; then xcrun simctl delete "$udid"; fi; }
+trap cleanup_sim EXIT
+udid=$(xcrun simctl create ETG-Full com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
+test -n "$udid"
 src="$tmp/Telegram-iOS"
 python3 "$root/ios/tooling/upstream.py" fetch-slice "$src"
 git -C "$src" sparse-checkout disable
@@ -29,10 +46,7 @@ JSON
 # These are deliberately unusable values, not Telegram/Apple credentials.
 # Make.py requires a signing source even for a simulator. No developer account or keychain import is used.
 cd "$src"
-udid=
-cleanup_sim() { if [ -n "$udid" ]; then xcrun simctl delete "$udid"; fi; }
-trap cleanup_sim EXIT
-for mode in upstream etg; do
+for mode in "${modes[@]}"; do
     if [ "$mode" = etg ]; then
         python3 "$root/ios/tooling/upstream.py" apply "$src"
         python3 "$root/ios/tooling/tinylid_upgrade.py" upgrade-full "$src"
@@ -53,8 +67,7 @@ for mode in upstream etg; do
     fi
     # Record actual compilation even if starting Apple's simulator is unavailable.
     echo "PASS: $mode compiled as IOSSIMULATOR; install follows"
-    if [ "$mode" = upstream ]; then
-        udid=$(xcrun simctl create ETG-Full com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
+    if [ "$mode" = "${modes[0]}" ]; then
         xcrun simctl boot "$udid"
         xcrun simctl bootstatus "$udid" -b
     fi
