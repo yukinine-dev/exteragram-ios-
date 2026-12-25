@@ -1,0 +1,121 @@
+diff --git a/submodules/GalleryUI/BUILD b/submodules/GalleryUI/BUILD
+index 366b248..df62c0a 100644
+--- a/submodules/GalleryUI/BUILD
++++ b/submodules/GalleryUI/BUILD
+@@ -12,6 +12,7 @@ swift_library(
+         "-warnings-as-errors",
+     ],
+     deps = [
++        "//submodules/ETGKit",
+         "//submodules/UrlWhitelist",
+         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
+diff --git a/submodules/GalleryUI/Sources/Items/UniversalVideoGalleryItem.swift b/submodules/GalleryUI/Sources/Items/UniversalVideoGalleryItem.swift
+index 57ba58c..8c647ad 100644
+--- a/submodules/GalleryUI/Sources/Items/UniversalVideoGalleryItem.swift
++++ b/submodules/GalleryUI/Sources/Items/UniversalVideoGalleryItem.swift
+@@ -1,5 +1,6 @@
+ import Foundation
+ import UIKit
++import ETGKit
+ import AsyncDisplayKit
+ import SwiftSignalKit
+ import TelegramCore
+@@ -1228,10 +1229,18 @@ final class UniversalVideoGalleryItemNode: ZoomableContentGalleryItemNode {
+         }
+         
+         if case let .playback(_, seekable) = self.footerContentNode.content, seekable {
++            let delta: Double
++            if let item = self.item, case let .message(message, _) = item.contentInfo,
++               !item.isSecret, !item.peerIsCopyProtected, !message.containsSecretMedia,
++               !message.isCopyProtected(), message.paidContent == nil {
++                delta = MediaPresentationPreference().galleryDoubleTapSeek.seconds
++            } else {
++                delta = 15.0
++            }
+             if location.x >= self.bounds.width * 0.3 {
+-                self.footerContentNode.seekForward?(15.0)
++                self.footerContentNode.seekForward?(delta)
+             } else {
+-                self.footerContentNode.seekBackward?(15.0)
++                self.footerContentNode.seekBackward?(delta)
+             }
+             return true
+         }
+diff --git a/submodules/MediaPickerUI/BUILD b/submodules/MediaPickerUI/BUILD
+index 480fa9a..e747d59 100644
+--- a/submodules/MediaPickerUI/BUILD
++++ b/submodules/MediaPickerUI/BUILD
+@@ -10,6 +10,7 @@ swift_library(
+         "-warnings-as-errors",
+     ],
+     deps = [
++        "//submodules/ETGKit",
+         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
+         "//submodules/Display:Display",
+diff --git a/submodules/MediaPickerUI/Sources/MediaPickerScreen.swift b/submodules/MediaPickerUI/Sources/MediaPickerScreen.swift
+index 9b8d11d..21ec997 100644
+--- a/submodules/MediaPickerUI/Sources/MediaPickerScreen.swift
++++ b/submodules/MediaPickerUI/Sources/MediaPickerScreen.swift
+@@ -1,5 +1,6 @@
+ import Foundation
+ import UIKit
++import ETGKit
+ import Display
+ import AsyncDisplayKit
+ import TelegramCore
+@@ -454,6 +455,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
+         private var presentationData: PresentationData
+         fileprivate let mediaAssetsContext: MediaAssetsContext
+         private let assetsAreFiltered: Bool
++        private let etgHidesAttachmentCameraTile: Bool
+         
+         private var requestedMediaAccess = false
+         private var requestedCameraAccess = false
+@@ -532,6 +534,9 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
+         init(controller: MediaPickerScreenImpl) {
+             self.controller = controller
+             self.presentationData = controller.presentationData
++            self.etgHidesAttachmentCameraTile = MediaPresentationPreference().shouldHideCameraTile(
++                isChatAttachmentGallery: controller.subject.cameraCellSubject == .chatAssets
++            )
+             
+             var assetType: PHAssetMediaType?
+             if case let .assets(_, mode) = controller.subject, [.wallpaper, .addImage, .cover, .createSticker].contains(mode) {
+@@ -911,7 +916,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
+             let isIpad = LegacyCameraImpl.shared.isIpad
+             let cameraCellBranch = mediaPickerCameraCellBranch(
+                 flagOn: controller.context.routesToChatMediaEditorV2(.inlineCameraCell) && controller.preparedCompletion != nil && controller.opensChatCameraWithHolder,
+-                subject: cameraCellSubject,
++                subject: self.etgHidesAttachmentCameraTile ? .noCamera : cameraCellSubject,
+                 isIpad: isIpad,
+                 isSimulator: isSimulator
+             )
+@@ -1046,7 +1051,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
+                     setupCamera()
+                 }
+             case .none:
+-                if (cameraCellSubject == .sticker || cameraCellSubject == .avatar) && !isIpad {
++                if self.etgHidesAttachmentCameraTile || ((cameraCellSubject == .sticker || cameraCellSubject == .avatar) && !isIpad) {
+                 } else {
+                     self.containerNode.clipsToBounds = true
+                 }
+@@ -1369,7 +1374,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
+                     }
+                     #endif
+                     
+-                    if !stories, case .notDetermined = cameraAccess, !self.requestedCameraAccess, mediaPickerRequestsCameraAccess(subject: controller.subject.cameraCellSubject) {
++                    if !self.etgHidesAttachmentCameraTile, !stories, case .notDetermined = cameraAccess, !self.requestedCameraAccess, mediaPickerRequestsCameraAccess(subject: controller.subject.cameraCellSubject) {
+                         self.requestedCameraAccess = true
+                         self.mediaAssetsContext.requestCameraAccess()
+                     }
+@@ -2428,7 +2433,7 @@ public final class MediaPickerScreenImpl: ViewController, MediaPickerScreen, Att
+                         }
+                         manageHeight = manageNode.update(layout: layout, theme: self.presentationData.theme, strings: self.presentationData.strings, subject: .limitedMedia, transition: transition)
+                         transition.updateFrame(node: manageNode, frame: CGRect(origin: CGPoint(x: 0.0, y: -manageHeight), size: CGSize(width: layout.size.width, height: manageHeight)))
+-                    } else if [.denied, .restricted].contains(cameraAccess) {
++                    } else if !self.etgHidesAttachmentCameraTile, [.denied, .restricted].contains(cameraAccess) {
+                         cameraRect = nil
+                         
+                         let manageNode: MediaPickerManageNode

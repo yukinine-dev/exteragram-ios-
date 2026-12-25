@@ -1,0 +1,10 @@
+"ETG_MEDIA_PLAYBACK" = "Video playback";
+"ETG_MEDIA_SEEK" = "Double-tap skip";
+"ETG_MEDIA_SEEK_FOOTER" = "Sets how far a double-tap skips on regular chat videos. The on-screen buttons still skip 15 seconds.";
+"ETG_MEDIA_5S" = "5 seconds";
+"ETG_MEDIA_10S" = "10 seconds";
+"ETG_MEDIA_15S" = "15 seconds";
+"ETG_MEDIA_30S" = "30 seconds";
+"ETG_MEDIA_ATTACHMENTS" = "Chat attachments";
+"ETG_MEDIA_HIDE_CAMERA" = "Hide camera preview tile";
+"ETG_MEDIA_CAMERA_FOOTER" = "Removes the inline camera tile from the chat attachment gallery. Close and reopen the attachment picker to apply. This does not change camera permissions.";
