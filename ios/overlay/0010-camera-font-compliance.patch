@@ -1,0 +1,60 @@
+diff --git a/Telegram/BUILD b/Telegram/BUILD
+--- a/Telegram/BUILD
++++ b/Telegram/BUILD
+@@ -1890,11 +1890,6 @@
+         <string>INStartCallIntent</string>
+         <string>RemindAboutChatIntent</string>
+     </array>
+-    <key>UIAppFonts</key>
+-    <array>
+-        <string>AremacFS-Regular.otf</string>
+-        <string>AremacFS-Semibold.otf</string>
+-    </array>
+     <key>UIApplicationSceneManifest</key>
+     <dict>
+         <key>UIApplicationSupportsMultipleScenes</key>
+diff --git a/submodules/TelegramUI/BUILD b/submodules/TelegramUI/BUILD
+--- a/submodules/TelegramUI/BUILD
++++ b/submodules/TelegramUI/BUILD
+@@ -5,7 +5,13 @@
+     srcs = glob([
+         "Sounds/**/*",
+         "Resources/**/*",
+-    ], exclude = ["Sounds/**/.*", "Resources/**/.*"]),
++    ], exclude = [
++        "Sounds/**/.*",
++        "Resources/**/.*",
++        # Do not redistribute Apple system-owned camera fonts (Apple TN3214).
++        "Resources/Fonts/AremacFS-Regular.otf",
++        "Resources/Fonts/AremacFS-Semibold.otf",
++    ]),
+     visibility = ["//visibility:public"],
+ )
+ 
+diff --git a/submodules/Display/Source/Font.swift b/submodules/Display/Source/Font.swift
+--- a/submodules/Display/Source/Font.swift
++++ b/submodules/Display/Source/Font.swift
+@@ -265,21 +265,8 @@
+                         font = UIFont(name: "Menlo", size: size - 1.0) ?? UIFont.systemFont(ofSize: size)
+                     }
+                 case .camera:
+-                    func encodeText(string: String, key: Int16) -> String {
+-                        let nsString = string as NSString
+-                        let result = NSMutableString()
+-                        for i in 0 ..< nsString.length {
+-                            var c: unichar = nsString.character(at: i)
+-                            c = unichar(Int16(c) + key)
+-                            result.append(NSString(characters: &c, length: 1) as String)
+-                        }
+-                        return result as String
+-                    }
+-                    if case .semibold = weight {
+-                        font = UIFont(name: encodeText(string: "TGDbnfsb.Tfnjcpme", key: -1), size: size) ?? UIFont.systemFont(ofSize: size, weight: weight.weight)
+-                    } else {
+-                        font = UIFont(name: encodeText(string: "TGDbnfsb.Sfhvmbs", key: -1), size: size) ?? UIFont.systemFont(ofSize: size, weight: weight.weight)
+-                    }
++                    // Preserve the camera typography API without bundling or looking up an Apple font by name.
++                    font = UIFont.systemFont(ofSize: size, weight: weight.weight)
+             }
+             
+             self.cache.set(font, key: key)

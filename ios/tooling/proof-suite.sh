@@ -9,6 +9,7 @@ done
 python3 "$root/ios/tooling/upstream.py" apply "$src"
 if python3 "$root/ios/tooling/upstream.py" apply "$src"; then echo "Unexpected second application"; exit 1; fi
 git -C "$src" diff --check
+python3 "$root/ios/tooling/camera-font-proof.py" source "$src"
 git -C "$src" diff --name-only -z > "$src.changed"
 while IFS= read -r -d '' f; do
     case "$f" in *.swift) swiftc -frontend -parse "$src/$f";; esac

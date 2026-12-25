@@ -49,6 +49,7 @@ for mode in upstream etg; do
     xcrun vtool -show-build "$app/$exe" | grep -Eq '^[[:space:]]*platform IOSSIMULATOR[[:space:]]*$'
     if [ "$mode" = etg ]; then
         python3 "$root/ios/tooling/settings_contract.py" "$app/Settings.bundle/Root.plist"
+        python3 "$root/ios/tooling/camera-font-proof.py" product "$app"
     fi
     # Record actual compilation even if starting Apple's simulator is unavailable.
     echo "PASS: $mode compiled as IOSSIMULATOR; install follows"

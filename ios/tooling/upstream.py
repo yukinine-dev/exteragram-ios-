@@ -35,6 +35,7 @@ SLICE += ["submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettings
           MODEL + "/Tests/SettingsModelTests.swift"]
 SLICE += [
     "submodules/TelegramUI/BUILD",
+    "submodules/Display/Source/Font.swift",
     "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift",
     "submodules/TelegramUI/Sources/ChatControllerNode.swift",
     "submodules/TelegramUI/Sources/ChatHistoryListNode.swift",
@@ -78,7 +79,8 @@ PATCHES = [IOS / "overlay" / name for name in [
     "0005-folder-unread-badges.patch",
     "0006-media-presentation.patch",
     "0007-disable-greeting-sticker.patch",
-    "0009-cache-limit-presets.patch"
+    "0009-cache-limit-presets.patch",
+    "0010-camera-font-compliance.patch"
 ]]
 
 def git(path, *args, data=None):

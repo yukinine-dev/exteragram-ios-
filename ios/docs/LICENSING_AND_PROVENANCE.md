@@ -15,6 +15,15 @@ The untouched official gitlink remains `dc720ee2289ff0cbf5959a888294be1b928ac072
 
 The [pinned Telegram TinyLID target](https://github.com/TelegramMessenger/Telegram-iOS/blob/4334a025cfdfcbf10ed5d98d5f07914797e7c19f/third-party/tinylid/BUILD) links the Rust library but declares the model resource for host tests only; the app obtains a server model during the separate supported feature. This does not independently establish rights to the trained model or approve every build dependency. The baseline original code is for internal comparison only. Preserve original notices, provide all source at exact revisions including this override, and independently review distribution terms; the release gate remains closed.
 
+## Bundled camera font assets
+
+The pinned Telegram-iOS source includes two Apple-designed camera fonts under `submodules/TelegramUI/Resources/Fonts/`. Their OpenType name tables identify Apple Inc. and the SFCamera family, with use subject to the applicable iOS software license. The exact upstream Git blobs are:
+
+- `AremacFS-Regular.otf`: `bb02badf76a10bf9b404c9f8e40f1edba5bd40c2` (44,204 bytes).
+- `AremacFS-Semibold.otf`: `ae36bb6c9f9fce1c9bea55a20869ced4a5f096f7` (44,468 bytes).
+
+[Apple TN3214](https://developer.apple.com/documentation/technotes/tn3214-validating-the-fonts-you-ship-in-your-app?changes=latest_major) advises apps not to redistribute Apple-designed fonts and to use public system font APIs instead. ETG's overlay 0010 excludes precisely these two copies from TelegramUIResources, removes their UIAppFonts registration, and keeps the existing camera-design API with a weighted system font rather than the encoded font-name lookup. Source and product checks cover the two known copies (including an exact renamed blob in the extracted ETG app). The original upstream checkout remains a pinned reference; do not redistribute those font bytes in a source delivery without rights. The unmodified upstream simulator comparison remains internal and is not an ETG product. These checks do not clear all assets, font rights or distribution channels; the release gate remains closed.
+
 ## Identity and visible attribution
 
 “ETG” is a development codename, not a cleared trademark. Use independent branding and an original icon. Do not copy exteraGram's name/logo as this fork's public identity, Telegram's paper-plane logo or language implying endorsement. The current stock upstream app identity is **not** the future distributable identity. Do not distribute that Simulator build. For a real API client, disclose its independent and unofficial status and the use of Telegram's API/ecosystem in onboarding and in store descriptions.

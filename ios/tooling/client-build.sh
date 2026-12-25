@@ -49,6 +49,7 @@ test "$(readplist CFBundleIdentifier "$app")" = "$bundle"
 test -z "$(find "$app" \( -name '*.mobileprovision' -o -name '*.appex' -o -name '*.p12' \) -print)"
 test ! -d "$app/Watch"
 python3 "$root/ios/tooling/settings_contract.py" "$app/Settings.bundle/Root.plist"
+python3 "$root/ios/tooling/camera-font-proof.py" product "$app"
 check_binary() {
     local exe="$1"
     test "$(xcrun lipo -archs "$exe")" = arm64
