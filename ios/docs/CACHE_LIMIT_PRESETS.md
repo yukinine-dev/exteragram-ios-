@@ -1,0 +1,13 @@
+# Native cache limit presets (overlay 0009)
+
+**Settings → Data and Storage → Storage Usage → Maximum Cache Size.** Tap the displayed value and choose a size. Opening the menu, cancelling it or tapping the already-selected size does not write anything. The setting is shared by the same accounts as in stock Telegram. Changing a limit may cause Telegram's *existing* cache maintenance to evict downloaded media later; this menu never clears media directly.
+
+Android's [CacheControlActivity](https://github.com/yukinine-dev/exteragram-ios-/blob/b4d852f48f2734a0bee1a74a0939be621612262a/TMessagesProj/src/main/java/org/telegram/ui/CacheControlActivity.java) offers 5, 16 and 32 GB based on device capacity plus Unlimited. [Pinned iOS 13.5](https://github.com/TelegramMessenger/Telegram-iOS/tree/4334a025cfdfcbf10ed5d98d5f07914797e7c19f) offers only 5, 20, 50 and Unlimited on devices >100 GiB, and displays the *first* slider position for an unmatched stored value. Some smaller-device presets are below the native writer's 5 GiB minimum. The new native button/menu:
+
+- Shows the actual stored limit, a checkmark and VoiceOver value; before settings load it is disabled with no invented selection.
+- On devices >100 GiB offers 5/16/20/32/50 GiB and Unlimited. Smaller devices retain every enforceable stock preset, adding 16 or 32 only past their capacity thresholds. A stored positive custom limit is still represented; a stored value below 5 is visible but disabled. Only the exact native sentinel means unlimited.
+- Leaves Telegram's localized size formatter, same shared settings writer, minimum, media database, retention periods, exceptions and cleanup engine intact. There are no new identifiers, caches, sidecar files or network requests.
+
+**Integration:** Add `0009-cache-limit-presets.patch` to the explicit patch list. Include both `StorageKeepSizeComponent.swift` and `StorageUsageScreen.swift` from `submodules/TelegramUI/Components/StorageUsageScreen/Sources/` in any sparse source validation checkout. Run `python3 ios/tooling/cache-limits-proof.py <patched-checkout>`. Overlay 0009 is independent of 0002 and applies after it without modifying its files.
+
+**Evidence limits:** The host proof parses both UI sources and compiles/runs the actual menu choice policy, formatter branches and action callback using fixtures. It does not instantiate UIKit, run VoiceOver, mutate an account, test disk eviction or produce an IPA. On a disposable iOS simulator verify that opening/dismissing the menu leaves the current value alone, choose 16 GiB on a large-volume fixture, navigate back, reopen and check the value and VoiceOver. Restore the original limit afterwards.
