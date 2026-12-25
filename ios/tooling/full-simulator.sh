@@ -29,10 +29,9 @@ JSON
 # These are deliberately unusable values, not Telegram/Apple credentials.
 # Make.py requires a signing source even for a simulator. No developer account or keychain import is used.
 cd "$src"
-udid=$(xcrun simctl create ETG-Full com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
-trap 'xcrun simctl delete "$udid"' EXIT
-xcrun simctl boot "$udid"
-xcrun simctl bootstatus "$udid" -b
+udid=
+cleanup_sim() { if [ -n "$udid" ]; then xcrun simctl delete "$udid"; fi; }
+trap cleanup_sim EXIT
 for mode in upstream etg; do
     if [ "$mode" = etg ]; then python3 "$root/ios/tooling/upstream.py" apply "$src"; fi
     echo "::group::Build $mode //Telegram:Telegram (Simulator only)"
@@ -52,6 +51,13 @@ p = plistlib.load(open(sys.argv[1], "rb"))
 toggle, = [s for s in p["PreferenceSpecifiers"] if s["Type"] == "PSToggleSwitchSpecifier"]
 assert toggle["Key"] == "etg.appearance.messageTime.showSeconds" and toggle["DefaultValue"] is False
 PY
+    fi
+    # Record actual compilation even if starting Apple's simulator is unavailable.
+    echo "PASS: $mode compiled as IOSSIMULATOR; install follows"
+    if [ "$mode" = upstream ]; then
+        udid=$(xcrun simctl create ETG-Full com.apple.CoreSimulator.SimDeviceType.iPhone-17 com.apple.CoreSimulator.SimRuntime.iOS-27-0)
+        xcrun simctl boot "$udid"
+        xcrun simctl bootstatus "$udid" -b
     fi
     xcrun simctl install "$udid" "$app"
     xcrun simctl get_app_container "$udid" "$bundle" app

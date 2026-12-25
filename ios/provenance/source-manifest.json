@@ -35,75 +35,153 @@
         {
           "path": "build-system/bazel-rules/rules_apple",
           "url": "https://github.com/ali-fareed/rules_apple.git",
-          "commit": "485016eb5b0948cc17307064e7977a6d68e94046"
+          "commit": "485016eb5b0948cc17307064e7977a6d68e94046",
+          "commit_tree": "bed892b8ae8accbbd0d18a7ff3830d8c9fb26792",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+          }
         },
         {
           "path": "build-system/bazel-rules/rules_swift",
           "url": "https://github.com/bazelbuild/rules_swift.git",
-          "commit": "dd10a2497a691237eb9716586acee1a9c4fe3e59"
+          "commit": "dd10a2497a691237eb9716586acee1a9c4fe3e59",
+          "commit_tree": "43ad189d76b8567b72256bab876e60a74c44b5c4",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+          }
         },
         {
           "path": "build-system/bazel-rules/apple_support",
           "url": "https://github.com/bazelbuild/apple_support.git",
-          "commit": "872de7149cfbcaaf854c7867e98b6d4798ba0d27"
+          "commit": "872de7149cfbcaaf854c7867e98b6d4798ba0d27",
+          "commit_tree": "d9730942a80c39556022392e5f47dfce5fbc224d",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "d645695673349e3947e8e5ae42332d0ac3164cd7"
+          }
         },
         {
           "path": "submodules/TgVoipWebrtc/tgcalls",
           "url": "../tgcalls.git",
-          "commit": "9437d612ae67620d25ae5cbd96c91ed0f831ed5a"
+          "commit": "9437d612ae67620d25ae5cbd96c91ed0f831ed5a",
+          "commit_tree": "db86fcbb47ffc04bc084eb35176bfa2365f52df4",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "65c5ca88a67c30becee01c5a8816d964b03862f9"
+          }
         },
         {
           "path": "third-party/libvpx/libvpx",
           "url": "https://github.com/webmproject/libvpx.git",
-          "commit": "83cecfe89e44e098c894674009aae53742143978"
+          "commit": "83cecfe89e44e098c894674009aae53742143978",
+          "commit_tree": "448a72aa9f875964dfa9fe92c736059d82fc6bab",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "1ce44343c4a325e9e1189fd98bb44a9f2f096da9"
+          }
         },
         {
           "path": "third-party/webrtc/webrtc",
           "url": "https://github.com/ali-fareed/webrtc.git",
-          "commit": "f52456fd658c01de0551d23a44ebfffe0f35c128"
+          "commit": "f52456fd658c01de0551d23a44ebfffe0f35c128",
+          "commit_tree": "045345e985cbbac574d26a6846154a8708d8e593",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "4c41b7b251e2f7606c70fad48eb92c8a2bc8e357"
+          }
         },
         {
           "path": "build-system/bazel-rules/rules_xcodeproj",
           "url": "https://github.com/MobileNativeFoundation/rules_xcodeproj.git",
-          "commit": "f6a54168d19f917d0630e7d4efa8f2f9fa0ddc36"
+          "commit": "f6a54168d19f917d0630e7d4efa8f2f9fa0ddc36",
+          "commit_tree": "2bb5d3c5ffa2a8a251bd414c0b335593ac88de3d",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "f95ac26fb1782569e6139065aa18839df34751d5"
+          }
         },
         {
           "path": "third-party/dav1d/dav1d",
           "url": "https://github.com/ali-fareed/dav1d.git",
-          "commit": "330e20672e85f9de1678dccd6957845898ef57a1"
+          "commit": "330e20672e85f9de1678dccd6957845898ef57a1",
+          "commit_tree": "0498415bcfd891df15f8984afe53307a4ddf7ec9",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "COPYING": "875b138ecf6f2b2b8e402c51ea541d7740246504"
+          }
         },
         {
           "path": "third-party/td/td",
           "url": "https://github.com/tdlib/td",
-          "commit": "e894536b2f46caad93f997448d2daff9431b19dd"
+          "commit": "e894536b2f46caad93f997448d2daff9431b19dd",
+          "commit_tree": "1d0caae69c1196d67cce071d730f6d09a52d513e",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE_1_0.txt": "36b7cd93cdfbac762f5be4c6ce276df2ea6305c2"
+          }
         },
         {
           "path": "third-party/wallet-engine/wallet-engine",
           "url": "https://github.com/i582/wallet-engine.git",
-          "commit": "88df18f89229e1dd6da624ada8fef66906211830"
+          "commit": "88df18f89229e1dd6da624ada8fef66906211830",
+          "commit_tree": "667a0e0f2240a45ef72f74d01d4e7e72f6c53dcb",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE-APACHE": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+            "LICENSE-MIT": "37b521346de924d980680dbc0a95cfb289f8b9d1"
+          }
         },
         {
           "path": "submodules/tlottie/tlottie",
           "url": "https://github.com/dkaraush/tlottie.git",
-          "commit": "92df98dc209bc39b1e567ec74a8c86a0af5239de"
+          "commit": "92df98dc209bc39b1e567ec74a8c86a0af5239de",
+          "commit_tree": "8b2b74a06a7ee1e3d27fdf1dc93c8b176011828f",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "0f4cd8dc25aacf2ef7d2137b03ce1a21cd870e62"
+          }
         },
         {
           "path": "third-party/mtproto-engine",
           "url": "https://github.com/TelegramMessenger/mtproto-engine.git",
-          "commit": "39ca2bc4f531202babfa572d5012ff7b37075c48"
+          "commit": "39ca2bc4f531202babfa572d5012ff7b37075c48",
+          "commit_tree": "6d6a137ce76993bbd68044db421790289be850d9",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "92919f403a9572f8f580e723fb17d5799f86141a"
+          }
         },
         {
           "path": "third-party/tinyasr/tinyasr",
           "url": "https://github.com/dkaraush/tinyasr.git",
-          "commit": "58acbfdfd73e31523f4d9ec80b9aae3c0e582f49"
+          "commit": "58acbfdfd73e31523f4d9ec80b9aae3c0e582f49",
+          "commit_tree": "d6a69937e448d779589cc185988b07a4105a9d09",
+          "root_gitmodules": null,
+          "root_notice_blobs": {
+            "LICENSE": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7"
+          }
         },
         {
           "path": "third-party/tinylid/tinylid",
           "url": "https://github.com/dkaraush/tinylid.git",
-          "commit": "dc720ee2289ff0cbf5959a888294be1b928ac072"
+          "commit": "dc720ee2289ff0cbf5959a888294be1b928ac072",
+          "commit_tree": "b7ba30392891252f8dd678e78b7b69f69b1aa15d",
+          "root_gitmodules": null,
+          "root_notice_blobs": {}
         }
       ],
-      "recursive_inventory": null
+      "recursive_inventory": null,
+      "audit_note": "Each exact remote commit and complete root tree was independently resolved. No direct source declares another root .gitmodules. Root notice names/blobs are evidence only, not a component/asset license approval. recursive_inventory tracks an actual materialized checkout, not this metadata-only check.",
+      "unresolved_items": [
+        {
+          "component": "third-party/tinylid/tinylid",
+          "path": "tinylid.bin.gz",
+          "git_blob_sha1": "bd9fb15e1a00b41bc23e5e8994e2f63b3ab2c83a",
+          "evidence": "At this pin no root license file or explicit license in README.md or Cargo.toml was identified. Check code/model rights and actual inclusion before redistribution."
+        }
+      ]
     }
   ],
   "release": {
