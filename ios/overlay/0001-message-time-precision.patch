@@ -37,33 +37,36 @@ diff --git a/submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode/
  import TelegramCore
  import TelegramPresentationData
  import TelegramUIPreferences
-@@ -163,7 +164,8 @@
+@@ -163,7 +164,11 @@
          timestamp = orignalDate
      }
      
 -    var dateText = stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)
 +    let showsSeconds = MessageTimePreference().showsSeconds
-+    var dateText = stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat, withSeconds: showsSeconds)
++    func etgMessageTime(_ value: Int32) -> String {
++        return stringForMessageTimestamp(timestamp: value, dateTimeFormat: dateTimeFormat, withSeconds: showsSeconds && value != scheduleWhenOnlineTimestamp)
++    }
++    var dateText = etgMessageTime(timestamp)
      if timestamp == scheduleWhenOnlineTimestamp {
          dateText = "         "
      }
-@@ -227,15 +229,15 @@
+@@ -227,15 +232,15 @@
          }
          if isFullEditedDate {
              if dayText.isEmpty {
 -                dateText = strings.Message_EditTodayFullDateFormat(stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)).string
-+                dateText = strings.Message_EditTodayFullDateFormat(stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat, withSeconds: showsSeconds)).string
++                dateText = strings.Message_EditTodayFullDateFormat(etgMessageTime(timestamp)).string
              } else {
 -                dateText = strings.Message_EditFullDateFormat(dayText, stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)).string
-+                dateText = strings.Message_EditFullDateFormat(dayText, stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat, withSeconds: showsSeconds)).string
++                dateText = strings.Message_EditFullDateFormat(dayText, etgMessageTime(timestamp)).string
              }
          } else {
 -            dateText = strings.Message_FullDateFormat(dayText, stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat)).string
-+            dateText = strings.Message_FullDateFormat(dayText, stringForMessageTimestamp(timestamp: timestamp, dateTimeFormat: dateTimeFormat, withSeconds: showsSeconds)).string
++            dateText = strings.Message_FullDateFormat(dayText, etgMessageTime(timestamp)).string
          }
      } else if let forwardInfo = message.forwardInfo, forwardInfo.flags.contains(.isImported) {
 -        dateText = strings.Message_ImportedDateFormat(dateStringForDay(strings: strings, dateTimeFormat: dateTimeFormat, timestamp: forwardInfo.date), stringForMessageTimestamp(timestamp: forwardInfo.date, dateTimeFormat: dateTimeFormat), dateText).string
-+        dateText = strings.Message_ImportedDateFormat(dateStringForDay(strings: strings, dateTimeFormat: dateTimeFormat, timestamp: forwardInfo.date), stringForMessageTimestamp(timestamp: forwardInfo.date, dateTimeFormat: dateTimeFormat, withSeconds: showsSeconds), dateText).string
++        dateText = strings.Message_ImportedDateFormat(dateStringForDay(strings: strings, dateTimeFormat: dateTimeFormat, timestamp: forwardInfo.date), etgMessageTime(forwardInfo.date), dateText).string
      }
      
      var authorTitle = messageTimestampStatusAuthorTitle(context: context, message: message, strings: strings, nameDisplayOrder: nameDisplayOrder)

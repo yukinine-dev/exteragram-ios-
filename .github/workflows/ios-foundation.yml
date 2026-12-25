@@ -39,8 +39,8 @@ jobs:
       - name: Test ETGKit independently of network and accounts
         run: swift test --package-path ios/ETGKit
   simulator:
-    name: ETGKit XCTest on iPhone simulator
-    runs-on: xcode-27
+    name: ETGKit XCTest on iPhone simulator (standard macOS 26)
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
@@ -53,7 +53,7 @@ jobs:
       - run: bash ios/tooling/simulator-tests.sh
   full-simulator:
     name: Unmodified upstream then ETG client (Simulator, no launch)
-    if: (github.event_name == 'pull_request' && github.event.action == 'opened' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.full_client)
+    if: (github.event_name == 'pull_request' && github.head_ref == 'ios/port-foundation' && github.event.pull_request.head.repo.full_name == github.repository) || (github.event_name == 'workflow_dispatch' && inputs.full_client)
     runs-on: xcode-27
     timeout-minutes: 95
     steps:

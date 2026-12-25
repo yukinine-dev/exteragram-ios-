@@ -18,7 +18,8 @@ MASTER = BASE["repository"] + ".git"
 NODE = "submodules/TelegramUI/Components/Chat/ChatMessageDateAndStatusNode"
 SLICE = [".gitmodules", "README.md", "versions.json", "Telegram/BUILD",
          NODE + "/BUILD", NODE + "/Sources/StringForMessageTimestampStatus.swift",
-         "submodules/TextFormat/Sources/DateFormat.swift"]
+         "submodules/TextFormat/Sources/DateFormat.swift",
+         "submodules/TelegramCore/Sources/SyncCore/SyncCore_OutgoingScheduleInfoMessageAttribute.swift"]
 FILES = ["BUILD", "Sources/ETGKit/MessageTimePreference.swift",
          "Settings.bundle/Root.plist", "Settings.bundle/en.lproj/Root.strings",
          "Settings.bundle/ru.lproj/Root.strings"]
