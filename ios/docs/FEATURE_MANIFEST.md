@@ -1,6 +1,6 @@
 # Safe presentation backlog
 
-Inputs: [pinned Android configuration](https://github.com/yukinine-dev/exteragram-ios-/blob/b4d852f48f2734a0bee1a74a0939be621612262a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt) and [Telegram iOS 13.5](https://github.com/TelegramMessenger/Telegram-iOS/tree/4334a025cfdfcbf10ed5d98d5f07914797e7c19f). Only row 1 is source-integrated in this foundation. Source inspection for the others is not implementation or runtime validation.
+Inputs: [pinned Android configuration](https://github.com/yukinine-dev/exteragram-ios-/blob/b4d852f48f2734a0bee1a74a0939be621612262a/TMessagesProj/src/main/java/com/exteragram/messenger/ExteraConfig.kt) and [Telegram iOS 13.5](https://github.com/TelegramMessenger/Telegram-iOS/tree/4334a025cfdfcbf10ed5d98d5f07914797e7c19f). See [integrated slices](INTEGRATION_REVIEW.md) for what is source-integrated in this batch. The table below describes the original candidate backlog, not implementation or runtime proof for every row.
 
 | Slice | Android reference | Candidate iOS integration and acceptance |
 |---|---|---|

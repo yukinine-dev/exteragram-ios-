@@ -1,0 +1,5 @@
+{
+  "ETG_CHAT_FOLDERS": "Chat Folders",
+  "ETG_HIDE_FOLDER_BADGES": "Hide unread badges",
+  "ETG_HIDE_FOLDER_BADGES_FOOTER": "Hides the visual unread badges on folder tabs. VoiceOver still announces the counts."
+}

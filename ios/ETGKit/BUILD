@@ -4,7 +4,7 @@ load("@build_bazel_rules_apple//apple:resources.bzl", "apple_bundle_import")
 swift_library(
     name = "ETGKit",
     module_name = "ETGKit",
-    srcs = ["Sources/ETGKit/MessageTimePreference.swift"],
+    srcs = ["Sources/ETGKit/MessageTimePreference.swift","Sources/ETGKit/ComposerPreferences.swift","Sources/ETGKit/MediaPresentationPreference.swift","Sources/ETGKit/FolderBadgePreference.swift"],
     visibility = ["//visibility:public"],
 )
 

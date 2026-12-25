@@ -1,0 +1,159 @@
+diff --git a/submodules/ChatListUI/BUILD b/submodules/ChatListUI/BUILD
+index 1bf9c6b..25a4f94 100644
+--- a/submodules/ChatListUI/BUILD
++++ b/submodules/ChatListUI/BUILD
+@@ -12,6 +12,7 @@ swift_library(
+         "-warnings-as-errors",
+     ],
+     deps = [
++        "//submodules/ETGKit",
+         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+         "//submodules/AsyncDisplayKit:AsyncDisplayKit",
+         "//submodules/Display:Display",
+diff --git a/submodules/ChatListUI/Sources/ChatListControllerNode.swift b/submodules/ChatListUI/Sources/ChatListControllerNode.swift
+index 12600a5..10d9b38 100644
+--- a/submodules/ChatListUI/Sources/ChatListControllerNode.swift
++++ b/submodules/ChatListUI/Sources/ChatListControllerNode.swift
+@@ -1,5 +1,6 @@
+ import Foundation
+ import UIKit
++import ETGKit
+ import AsyncDisplayKit
+ import Display
+ import TelegramCore
+@@ -1311,6 +1312,7 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
+     var navigationBar: NavigationBar?
+     let navigationBarView = ComponentView<Empty>()
+     weak var controller: ChatListControllerImpl?
++    private var etgHidesFolderBadges = false
+     
+     private var toolbar: ComponentView<Empty>?
+     var toolbarData: Toolbar?
+@@ -1493,6 +1495,19 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
+         self.tapRecognizer = tapRecognizer
+         self.view.addGestureRecognizer(tapRecognizer)
+         tapRecognizer.isEnabled = false
++        if case .chatList(.root) = self.location {
++            NotificationCenter.default.addObserver(self, selector: #selector(self.etgRefreshFolderBadgePreference(_:)), name: UIApplication.didBecomeActiveNotification, object: nil)
++        }
++    }
++
++    deinit {
++        NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
++    }
++
++    @objc private func etgRefreshFolderBadgePreference(_ notification: Notification) {
++        if self.etgHidesFolderBadges != FolderBadgePreference().hidesBadges {
++            self.requestNavigationBarLayout(transition: .immediate)
++        }
+     }
+     
+     @objc private func tapGesture(_ recognizer: UITapGestureRecognizer) {
+@@ -1740,6 +1755,8 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
+                     ), at: 0)
+                 }
+                 
++                let hidesBadges = FolderBadgePreference().hidesBadges
++                self.etgHidesFolderBadges = hidesBadges
+                 tabs = AnyComponent(HorizontalTabsComponent(
+                     context: self.context,
+                     theme: self.presentationData.theme,
+@@ -1757,11 +1774,13 @@ final class ChatListControllerNode: ASDisplayNode, ASGestureRecognizerDelegate {
+                         case let .filter(idValue, text, unread):
+                             id = AnyHashable(idValue)
+                             title = HorizontalTabsComponent.Tab.Title(text: text.text, entities: text.entities, enableAnimations: text.enableAnimations)
+-                            if unread.value != 0 {
++                            if FolderBadgePreference.showsBadge(unreadCount: unread.value, hidesBadges: hidesBadges) {
+                                 badge = HorizontalTabsComponent.Tab.Badge(
+                                     title: "\(unread.value)",
+                                     isAccent: unread.hasUnmuted
+                                 )
++                            }
++                            if unread.value != 0 {
+                                 accessibilityValue = self.presentationData.strings.VoiceOver_Chat_UnreadMessages(Int32(clamping: unread.value))
+                             }
+                         }
+diff --git a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD
+index 3bc98e0..2160014 100644
+--- a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD
++++ b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD
+@@ -11,6 +11,7 @@ swift_library(
+         "-warnings-as-errors",
+     ],
+     deps = [
++        "//submodules/ETGKit",
+         "//submodules/AccountContext:AccountContext",
+         "//submodules/Display:Display",
+         "//submodules/ComponentFlow:ComponentFlow",
+diff --git a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift
+index 2166c08..a94dd64 100644
+--- a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift
++++ b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift
+@@ -64,6 +64,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
+     let joinForumDisposable = MetaDisposable()
+ 
+     // Folders (`ChatListV2ScreenFolders.swift`).
++    var etgHidesFolderBadges = false
+     var isPremium = false
+     /// Folder reorder (reference 10.4).
+     var isReorderingFolders = false
+@@ -304,6 +305,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
+         })
+         if !previewing, case .chatList(groupId: .root) = location {
+             self.foldersDisposable = self.reloadFolders()
++            NotificationCenter.default.addObserver(self, selector: #selector(self.etgRefreshFolderBadgePreference(_:)), name: UIApplication.didBecomeActiveNotification, object: nil)
+         } else {
+             self.foldersReady.set(.single(true))
+         }
+@@ -352,6 +354,7 @@ public final class ChatListV2Screen: ViewControllerComponentContainer, ChatListC
+     }
+ 
+     deinit {
++        NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
+         self.presentationDataDisposable?.dispose()
+         self.sideListTopicIconsDisposable.dispose()
+         self.storySubscriptionsDisposable?.dispose()
+diff --git a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift
+index 6f76a9c..974184d 100644
+--- a/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift
++++ b/submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift
+@@ -1,4 +1,5 @@
+ import Foundation
++import ETGKit
+ import UIKit
+ import Display
+ import SwiftSignalKit
+@@ -21,6 +22,12 @@ import GlobalControlPanelsContext
+ // The root's folders (reference 6.3 and 8): the tabs in the header, their data (`ChatListControllerImpl.reloadFilters`,
+ // CLC:3913-4037) and switching (`selectTab`, CLC:4052-4100; `navigateToFolder`, CLC:4166-4200).
+ extension ChatListV2Screen {
++    @objc func etgRefreshFolderBadgePreference(_ notification: Notification) {
++        if self.etgHidesFolderBadges != FolderBadgePreference().hidesBadges {
++            self.shared.onFoldersUpdated?(.immediate)
++        }
++    }
++
+     /// The folders' subscription: the tabs, the pages' order and definitions, the premium limit.
+     func reloadFolders() -> Disposable {
+         let accountPeerId = self.context.account.peerId
+@@ -243,6 +250,8 @@ extension ChatListV2Screen {
+         }
+         let isEditing = self.isReorderingFolders || (self.shared.currentPageData.interactionHost.currentState.editing && !self.didBeginSelectingChatsWhileEditing)
+ 
++        let hidesBadges = FolderBadgePreference().hidesBadges
++        self.etgHidesFolderBadges = hidesBadges
+         let tabs = AnyComponent(HorizontalTabsComponent(
+             context: self.context,
+             theme: presentationData.theme,
+@@ -260,8 +269,10 @@ extension ChatListV2Screen {
+                 case let .filter(idValue, text, unread):
+                     id = AnyHashable(idValue)
+                     title = HorizontalTabsComponent.Tab.Title(text: text.text, entities: text.entities, enableAnimations: text.enableAnimations)
+-                    if unread.value != 0 {
++                    if FolderBadgePreference.showsBadge(unreadCount: unread.value, hidesBadges: hidesBadges) {
+                         badge = HorizontalTabsComponent.Tab.Badge(title: "\(unread.value)", isAccent: unread.hasUnmuted)
++                    }
++                    if unread.value != 0 {
+                         accessibilityValue = presentationData.strings.VoiceOver_Chat_UnreadMessages(Int32(clamping: unread.value))
+                     }
+                 }

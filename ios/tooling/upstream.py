@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Materialize/check a pinned source slice, or apply ETG to a disposable detached checkout."""
-from settings_contract import verify_seconds
+from settings_contract import verify_bundle
 
 import argparse
 import json
@@ -22,10 +22,64 @@ SLICE = [".gitmodules", "README.md", "versions.json", "Telegram/BUILD",
          NODE + "/BUILD", NODE + "/Sources/StringForMessageTimestampStatus.swift",
          "submodules/TextFormat/Sources/DateFormat.swift",
          "submodules/TelegramCore/Sources/SyncCore/SyncCore_OutgoingScheduleInfoMessageAttribute.swift"]
-FILES = ["BUILD", "Sources/ETGKit/MessageTimePreference.swift",
-         "Settings.bundle/Root.plist", "Settings.bundle/en.lproj/Root.strings",
-         "Settings.bundle/ru.lproj/Root.strings"]
-PATCH = IOS / "overlay/0001-message-time-precision.patch"
+# Native Settings entry points plus the unmodified model code used by the host proof.
+PEER = "submodules/TelegramUI/Components/PeerInfo"
+MODEL = "submodules/TelegramUI/Components/Settings/SettingsModel"
+SLICE += ["submodules/SettingsUI/Sources/Data and Storage/DataAndStorageSettingsController.swift",
+          PEER + "/PeerInfoScreen/Sources/PeerInfoScreen.swift",
+          PEER + "/PeerInfoScreen/Sources/PeerInfoSettingsItems.swift",
+          PEER + "/PeerInfoScreen/Sources/PeerInfoScreenSettingsActions.swift",
+          PEER + "/ProfileScreen/Sources/Settings/SettingsActions.swift",
+          PEER + "/ProfileScreen/Sources/Settings/SettingsRowViews.swift",
+          MODEL + "/Sources/SettingsRows.swift", MODEL + "/Sources/SettingsSwitch.swift",
+          MODEL + "/Tests/SettingsModelTests.swift"]
+SLICE += [
+    "submodules/TelegramUI/BUILD",
+    "submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift",
+    "submodules/TelegramUI/Sources/ChatControllerNode.swift",
+    "submodules/TelegramUI/Sources/ChatHistoryListNode.swift",
+    "submodules/TelegramUI/Sources/MentionChatInputContextPanelNode.swift",
+    "submodules/TelegramUI/Components/TabBarComponent/Sources/TabBarComponent.swift",
+    "submodules/GalleryUI/BUILD",
+    "submodules/GalleryUI/Sources/Items/UniversalVideoGalleryItem.swift",
+    "submodules/MediaPickerUI/BUILD",
+    "submodules/MediaPickerUI/Sources/MediaPickerScreen.swift",
+    "submodules/TelegramUI/Components/ChatMediaSend/Sources/MediaPickerCameraCell.swift",
+    "submodules/TelegramUI/Components/Chat/ChatEmptyNode/Sources/ChatEmptyNode.swift",
+    "submodules/ChatListUI/BUILD",
+    "submodules/ChatListUI/Sources/ChatListControllerNode.swift",
+    "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/BUILD",
+    "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2Screen.swift",
+    "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenFolders.swift",
+    "submodules/TelegramUI/Sources/SharedAccountContext.swift",
+    "submodules/TelegramUI/Components/HorizontalTabsComponent/Sources/HorizontalTabsComponent.swift",
+    "submodules/TelegramUI/Components/ChatList/ChatListV2Screen/Sources/ChatListV2ScreenComponent.swift",
+    "submodules/TelegramUI/Components/StorageUsageScreen/Sources/StorageKeepSizeComponent.swift",
+    "submodules/TelegramUI/Components/StorageUsageScreen/Sources/StorageUsageScreen.swift"
+]
+FILES = [
+    "BUILD",
+    "Sources/ETGKit/MessageTimePreference.swift",
+    "Sources/ETGKit/ComposerPreferences.swift",
+    "Sources/ETGKit/MediaPresentationPreference.swift",
+    "Sources/ETGKit/FolderBadgePreference.swift",
+    "Settings.bundle/Root.plist",
+    "Settings.bundle/en.lproj/Root.strings",
+    "Settings.bundle/ru.lproj/Root.strings",
+    "Settings.bundle/Media.plist",
+    "Settings.bundle/en.lproj/Media.strings",
+    "Settings.bundle/ru.lproj/Media.strings"
+]
+PATCHES = [IOS / "overlay" / name for name in [
+    "0001-message-time-precision.patch",
+    "0002-native-cache-controls.patch",
+    "0003-composer-preferences.patch",
+    "0004-navigation-labels.patch",
+    "0005-folder-unread-badges.patch",
+    "0006-media-presentation.patch",
+    "0007-disable-greeting-sticker.patch",
+    "0009-cache-limit-presets.patch"
+]]
 
 def git(path, *args, data=None):
     return subprocess.run(["git", "-C", str(path), *map(str, args)], input=data,
@@ -75,9 +129,8 @@ def verify(path):
     config = json.loads((path / "versions.json").read_text())
     require(config["app"] == "13.5" and config["xcode"] == "27.1" and config["bazel"].split(":")[0] == "9.2.0",
             "Upstream version inputs differ")
-    pref = plistlib.loads((IOS / "ETGKit/Settings.bundle/Root.plist").read_bytes())["PreferenceSpecifiers"]
-    verify_seconds(pref)
-    git(path, "apply", "--check", PATCH)
+    verify_bundle(IOS / "ETGKit/Settings.bundle/Root.plist")
+    git(path, "apply", "--check", *PATCHES)
     print(f"PASS: release-13.5 {PIN}; {len(direct)} direct gitlinks; Settings contract; patch applies", flush=True)
 
 def apply(path):
@@ -88,7 +141,7 @@ def apply(path):
     require(not target.exists() and not target.is_symlink(), "ETG module already exists")
     for name in FILES:
         require((IOS / "ETGKit" / name).is_file(), f"Missing overlay source {name}")
-    git(path, "apply", PATCH)
+    git(path, "apply", *PATCHES)
     for name in FILES:
         dst = target / name
         dst.parent.mkdir(parents=True, exist_ok=True)

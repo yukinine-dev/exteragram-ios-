@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>StringsTable</key><string>Media</string>
+  <key>PreferenceSpecifiers</key>
+  <array>
+    <dict>
+      <key>Type</key><string>PSGroupSpecifier</string>
+      <key>Title</key><string>ETG_MEDIA_PLAYBACK</string>
+      <key>FooterText</key><string>ETG_MEDIA_SEEK_FOOTER</string>
+    </dict>
+    <dict>
+      <key>Type</key><string>PSMultiValueSpecifier</string>
+      <key>Title</key><string>ETG_MEDIA_SEEK</string>
+      <key>Key</key><string>etg.media.gallery.doubleTapSeek</string>
+      <key>DefaultValue</key><string>15</string>
+      <key>Titles</key><array><string>ETG_MEDIA_5S</string><string>ETG_MEDIA_10S</string><string>ETG_MEDIA_15S</string><string>ETG_MEDIA_30S</string></array>
+      <key>Values</key><array><string>5</string><string>10</string><string>15</string><string>30</string></array>
+    </dict>
+    <dict>
+      <key>Type</key><string>PSGroupSpecifier</string>
+      <key>Title</key><string>ETG_MEDIA_ATTACHMENTS</string>
+      <key>FooterText</key><string>ETG_MEDIA_CAMERA_FOOTER</string>
+    </dict>
+    <dict>
+      <key>Type</key><string>PSToggleSwitchSpecifier</string>
+      <key>Title</key><string>ETG_MEDIA_HIDE_CAMERA</string>
+      <key>Key</key><string>etg.media.attachment.hideCameraTile</string>
+      <key>DefaultValue</key><false/>
+    </dict>
+  </array>
+</dict>
+</plist>

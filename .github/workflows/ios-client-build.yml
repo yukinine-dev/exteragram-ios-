@@ -4,9 +4,12 @@ on:
     branches:
       - ios/device-build-preflight
       - ios/tinylid-licensed-pin
+      - ios/integration-review
     tags:
       - 'etg-ci-device-*'
       - 'etg-ci-simulator-*'
+  pull_request:
+    types: [labeled]
   workflow_dispatch:
     inputs:
       platform:
@@ -18,12 +21,14 @@ permissions:
   contents: read
 jobs:
   contracts:
+    if: github.event_name != 'pull_request' || ((github.event.label.name == 'etg-ci-device' || github.event.label.name == 'etg-ci-simulator') && github.event.pull_request.head.ref == 'ios/port-foundation' && github.event.pull_request.head.repo.full_name == github.repository)
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           sparse-checkout: |
             ios
             .github/workflows
@@ -36,8 +41,8 @@ jobs:
           # Refuse an ordinary Linux host before any checkout/download.
           rc=0; bash ios/tooling/client-build.sh device || rc=$?
           test "$rc" = 2
-          python3 ios/tooling/upstream.py fetch-slice "$RUNNER_TEMP/upstream"
-          python3 ios/tooling/upstream.py apply "$RUNNER_TEMP/upstream"
+          bash ios/tooling/proof-suite.sh "$RUNNER_TEMP/upstream"
+          swift test --package-path ios/ETGKit
       - name: Test licensed TinyLID revision and unchanged C ABI/model
         run: |
           set -eu
@@ -47,24 +52,26 @@ jobs:
           cargo rustc --manifest-path "$RUNNER_TEMP/tinylid/Cargo.toml" --locked --offline --release --no-default-features --features std,c-api --lib --crate-type staticlib
   client:
     needs: contracts
-    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'
+    if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag' || github.event_name == 'pull_request'
     runs-on: xcode-27
     timeout-minutes: 180
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           sparse-checkout: |
             ios
             .github/workflows
       - id: client
         env:
           REQUESTED: ${{ inputs.platform }}
+          REQUEST_LABEL: ${{ github.event.label.name }}
         run: |
           set -eu
-          case "$GITHUB_REF" in
-            refs/tags/etg-ci-device-*) platform=device ;;
-            refs/tags/etg-ci-simulator-*) platform=simulator ;;
+          case "$REQUEST_LABEL:$GITHUB_REF" in
+            etg-ci-device:*|:refs/tags/etg-ci-device-*) platform=device ;;
+            etg-ci-simulator:*|:refs/tags/etg-ci-simulator-*) platform=simulator ;;
             *) platform="$REQUESTED" ;;
           esac
           bash ios/tooling/client-build.sh "$platform"

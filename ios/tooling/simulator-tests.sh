@@ -23,7 +23,7 @@ trap 'xcrun simctl delete "$udid"' EXIT
 xcrun simctl boot "$udid"
 xcrun simctl bootstatus "$udid" -b
 cd "$root/ios/ETGKit"
-plutil -lint Settings.bundle/Root.plist Settings.bundle/{en,ru}.lproj/Root.strings
+plutil -lint Settings.bundle/{Root,Media}.plist Settings.bundle/{en,ru}.lproj/{Root,Media}.strings
 xcodebuild -list -json
 xcodebuild -scheme ETGKit -destination "platform=iOS Simulator,id=$udid" \
     -derivedDataPath "$tmp/dd" -resultBundlePath "$tmp/tests.xcresult" \
@@ -32,7 +32,7 @@ xcrun xcresulttool get test-results summary --path "$tmp/tests.xcresult" > "$tmp
 python3 - "$tmp/summary.json" <<'PY'
 import json, sys
 s = json.load(open(sys.argv[1]))
-if s.get("passedTests", 0) < 6 or s.get("failedTests") != 0 or s.get("skippedTests") != 0:
+if s.get("passedTests", 0) != 16 or s.get("failedTests") != 0 or s.get("skippedTests") != 0:
     raise SystemExit("Unexpected simulator test result: " + str(s))
 print("PASS: %d XCTest cases on iOS Simulator; no skips or failures" % s["passedTests"])
 PY

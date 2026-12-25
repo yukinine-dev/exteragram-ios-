@@ -1,0 +1,148 @@
+diff --git a/submodules/TelegramUI/BUILD b/submodules/TelegramUI/BUILD
+index ed6f440..b5bf25d 100644
+--- a/submodules/TelegramUI/BUILD
++++ b/submodules/TelegramUI/BUILD
+@@ -82,6 +82,7 @@ swift_library(
+         "//conditions:default": [],
+     }),
+     deps = [
++        "//submodules/ETGKit:ETGKit",
+         "//submodules/CrashReporting:CrashReporting",
+         "//third-party/recaptcha:RecaptchaEnterprise",
+         "//submodules/SSignalKit/SwiftSignalKit:SwiftSignalKit",
+diff --git a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
+index bacb57f..687da4b 100644
+--- a/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
++++ b/submodules/TelegramUI/Sources/Chat/ChatControllerLoadDisplayNode.swift
+@@ -130,6 +130,7 @@ import AlertComponent
+ import ComponentDisplayAdapters
+ import UIKitRuntimeUtils
+ import ChatHistoryListViewBackend
++import ETGKit
+ import PeerInfoCommon
+ 
+ extension ChatControllerImpl {
+@@ -5691,6 +5692,21 @@ extension ChatControllerImpl {
+             }
+         }
+     
++        historyNode.etgBeganUserDrag = { [weak self, weak historyNode] in
++            guard ComposerPreferences().hideKeyboardOnScroll else {
++                return
++            }
++            // Focus and layout must not change reentrantly inside the list's gesture dispatch.
++            DispatchQueue.main.async { [weak self, weak historyNode] in
++                guard let self, let historyNode, self.isOnScreen, self.isNodeLoaded,
++                      self.chatDisplayNode.historyNode === historyNode, historyNode.etgIsDraggingHistory,
++                      ComposerPreferences().hideKeyboardOnScroll else {
++                    return
++                }
++                self.chatDisplayNode.etgDismissComposerAfterHistoryDrag()
++            }
++        }
++
+         historyNode.didScrollWithOffset = { [weak self] offset, transition, itemNode, isTracking in
+             guard let strongSelf = self else {
+                 return
+diff --git a/submodules/TelegramUI/Sources/ChatControllerNode.swift b/submodules/TelegramUI/Sources/ChatControllerNode.swift
+index ea9b3ab..7f7543a 100644
+--- a/submodules/TelegramUI/Sources/ChatControllerNode.swift
++++ b/submodules/TelegramUI/Sources/ChatControllerNode.swift
+@@ -4528,6 +4528,40 @@ class ChatControllerNode: ASDisplayNode, ASScrollViewDelegate {
+         }
+     }
+     
++    // Called only for a live drag on the current history. Reuse Telegram's own
++    // dismissal, not a draft write, send action or separate keyboard controller.
++    func etgDismissComposerAfterHistoryDrag() {
++        let state = self.chatPresentationInterfaceState
++        guard self.isInFocus, state.search == nil, state.focusedPollAddOptionMessageId == nil,
++              state.inputTextPanelState.mediaRecordingState == nil,
++              state.interfaceState.selectionState == nil,
++              !self.dismissedInputByCurrentGesture else {
++            return
++        }
++        // Do not commit in-progress CJK/IME composition on a scroll.
++        if let textInput = self.view.window?.findFirstResponder() as? UITextInput,
++           textInput.markedTextRange != nil {
++            return
++        }
++        switch state.inputMode {
++        case .text:
++            guard let layout = self.validLayout?.0, (layout.inputHeight ?? 0.0) > 0.0,
++                  !layout.inputHeightIsInteractivellyChanging,
++                  let panel = self.inputPanelNode as? ChatTextInputPanelNode, panel.isFocused else {
++                return
++            }
++        case .media:
++            // Match the compact emoji/sticker popup; do not close fullscreen media or bot keyboards.
++            guard self.inputNode is ChatEntityKeyboardInputNode,
++                  !self.inputPanelContainerNode.stableIsExpanded else {
++                return
++            }
++        default:
++            return
++        }
++        self.dismissInput()
++    }
++
+     func dismissTextInput() {
+         if let firstResponder = self.view.window?.findFirstResponder() {
+             firstResponder.resignFirstResponder()
+diff --git a/submodules/TelegramUI/Sources/ChatHistoryListNode.swift b/submodules/TelegramUI/Sources/ChatHistoryListNode.swift
+index 8ca5944..31128a8 100644
+--- a/submodules/TelegramUI/Sources/ChatHistoryListNode.swift
++++ b/submodules/TelegramUI/Sources/ChatHistoryListNode.swift
+@@ -673,6 +673,9 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
+     var scrolledToIndex: ((MessageHistoryScrollToSubject, Bool) -> Void)?
+     var scrolledToSomeIndex: (() -> Void)?
+     var beganDragging: (() -> Void)?
++    // Unlike beganDragging, this is never emitted by a jump to the newest/oldest message.
++    var etgBeganUserDrag: (() -> Void)?
++    var etgIsDraggingHistory: Bool { return self.isDraggingForOverscrollAction }
+     
+     private let hasVisiblePlayableItemNodesPromise = ValuePromise<Bool>(false, ignoreRepeated: true)
+     var hasVisiblePlayableItemNodes: Signal<Bool, NoError> {
+@@ -1459,6 +1462,7 @@ public final class ChatHistoryListNodeImpl: ASDisplayNode, ChatHistoryNode, Chat
+             self.isInteractivelyScrollingPromise.set(true)
+             //self.pinToTopStableId = nil
+             self.beganDragging?()
++            self.etgBeganUserDrag?()
+         }
+ 
+         self.endedInteractiveDragging = { [weak self] _ in
+diff --git a/submodules/TelegramUI/Sources/MentionChatInputContextPanelNode.swift b/submodules/TelegramUI/Sources/MentionChatInputContextPanelNode.swift
+index eb248ff..4a28487 100644
+--- a/submodules/TelegramUI/Sources/MentionChatInputContextPanelNode.swift
++++ b/submodules/TelegramUI/Sources/MentionChatInputContextPanelNode.swift
+@@ -17,6 +17,7 @@ import ChatInputContextPanelNode
+ import ComponentFlow
+ import ComponentDisplayAdapters
+ import GlassBackgroundComponent
++import ETGKit
+ 
+ private struct MentionChatInputContextPanelEntry: Comparable, Identifiable {
+     let index: Int
+@@ -160,12 +161,19 @@ final class MentionChatInputContextPanelNode: ChatInputContextPanelNode {
+                             }
+                             
+                             if let range = mentionQueryRange {
++                                let isBot: Bool
++                                if case let .user(user) = peer {
++                                    isBot = user.botInfo != nil
++                                } else {
++                                    isBot = false
++                                }
++                                let suffix = ComposerPreferences().mentionSuffix(isBot: isBot)
+                                 if let addressName = peer.addressName, !addressName.isEmpty {
+-                                    return (textInputState.replacingFlatRange(range, with: addressName + " "), inputMode)
++                                    return (textInputState.replacingFlatRange(range, with: addressName + suffix), inputMode)
+                                 } else if !peer.compactDisplayTitle.isEmpty {
+-                                    let replacementText = NSMutableAttributedString()
++                                    let replacementText = NSMutableAttributedString(string: "")
+                                     replacementText.append(NSAttributedString(string: peer.compactDisplayTitle, attributes: [ChatTextInputAttributes.textMention: ChatTextInputTextMentionAttribute(peerId: peer.id)]))
+-                                    replacementText.append(NSAttributedString(string: " "))
++                                    replacementText.append(NSAttributedString(string: suffix))
+ 
+                                     // The widened range eats the leading "@" as well as the query.
+                                     let updatedRange = NSRange(location: range.location - 1, length: range.length + 1)

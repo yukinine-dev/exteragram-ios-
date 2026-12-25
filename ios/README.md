@@ -2,6 +2,10 @@
 
 This directory targets a real Telegram for iOS source tree. The Android Java/Kotlin/Gradle tree remains the feature reference, not an Xcode project. This is **not** a complete messaging client release, a signed IPA or an invitation to install anything on a personal device.
 
+## Integrated slices
+
+See [batch source-integrated features and reviewed refs](docs/INTEGRATION_REVIEW.md). This is still a development build, not a fully ported or released client.
+
 ## What changes in the first slice
 
 A fresh installation displays chat times exactly as upstream does. Opt in under **iOS Settings → Apps → [the eventual host app] → Show seconds in message times** (Russian and English labels). Reopen the chat to lay out existing bubbles again. The setting is local to that app installation, shared across its accounts, off when missing or malformed, and reversible. It changes only how the supplied timestamp is formatted, not the timestamp, read/typing state, data sent to Telegram or advertising. This is a source-integrated switch; the phone path is not a claim that an installable build has been shipped. App Store branding, onboarding, attribution, accessibility/layout snapshots and releases have separate gates.
