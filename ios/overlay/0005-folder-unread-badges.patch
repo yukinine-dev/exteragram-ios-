@@ -1,0 +1,127 @@
+diff --git a/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/BUILD b/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/BUILD
+index d5a4562..bedc92e 100644
+--- a/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/BUILD
++++ b/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/BUILD
+@@ -10,6 +10,7 @@ swift_library(
+         "-warnings-as-errors",
+     ],
+     deps = [
++        "//submodules/ETGKit",
+         "//submodules/AsyncDisplayKit",
+         "//submodules/Display",
+         "//submodules/TelegramCore",
+diff --git a/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/Sources/ChatListFilterTabContainerNode.swift b/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/Sources/ChatListFilterTabContainerNode.swift
+index 859cc93..020f569 100644
+--- a/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/Sources/ChatListFilterTabContainerNode.swift
++++ b/submodules/TelegramUI/Components/ChatList/ChatListFilterTabContainerNode/Sources/ChatListFilterTabContainerNode.swift
+@@ -1,4 +1,5 @@
+ import Foundation
++import ETGKit
+ import UIKit
+ import AsyncDisplayKit
+ import Display
+@@ -83,7 +84,8 @@ private final class ItemNode: ASDisplayNode {
+     private let buttonNode: HighlightTrackingButtonNode
+         
+     private var selectionFraction: CGFloat = 0.0
+-    private(set) var unreadCount: Int = 0
++    private var unreadCount: Int = 0
++    private(set) var showsUnreadBadge = false
+     
+     private var isReordering: Bool = false
+     private var isEditing: Bool = false
+@@ -205,9 +207,10 @@ private final class ItemNode: ASDisplayNode {
+         self.pressed(self.isDisabled)
+     }
+     
+-    func updateText(strings: PresentationStrings, title: ChatFolderTitle, shortTitle: ChatFolderTitle, unreadCount: Int, unreadHasUnmuted: Bool, isNoFilter: Bool, selectionFraction: CGFloat, isEditing: Bool, isReordering: Bool, canReorderAllChats: Bool, isDisabled: Bool, presentationData: PresentationData, transition: ContainedViewLayoutTransition) {
++    func updateText(strings: PresentationStrings, title: ChatFolderTitle, shortTitle: ChatFolderTitle, unreadCount: Int, unreadHasUnmuted: Bool, showsUnreadBadge: Bool, isNoFilter: Bool, selectionFraction: CGFloat, isEditing: Bool, isReordering: Bool, canReorderAllChats: Bool, isDisabled: Bool, presentationData: PresentationData, transition: ContainedViewLayoutTransition) {
+         self.isEditing = isEditing
+         self.isDisabled = isDisabled
++        self.showsUnreadBadge = showsUnreadBadge
+         
+         var themeUpdated = false
+         if self.theme !== presentationData.theme {
+@@ -272,7 +275,7 @@ private final class ItemNode: ASDisplayNode {
+             })
+         }
+         
+-        transition.updateAlpha(node: self.badgeContainerNode, alpha: (isEditing || isDisabled || isReordering || unreadCount == 0) ? 0.0 : 1.0)
++        transition.updateAlpha(node: self.badgeContainerNode, alpha: (isEditing || isDisabled || isReordering || !self.showsUnreadBadge) ? 0.0 : 1.0)
+         
+         let selectionAlpha: CGFloat = selectionFraction * selectionFraction
+         let deselectionAlpha: CGFloat = isDisabled ? 0.5 : 1.0// - selectionFraction
+@@ -364,7 +367,7 @@ private final class ItemNode: ASDisplayNode {
+         self.badgeTextNode.frame = CGRect(origin: CGPoint(x: floorToScreenPixels((badgeBackgroundFrame.width - badgeSize.width) / 2.0), y: floor((badgeBackgroundFrame.height - badgeSize.height) / 2.0)), size: badgeSize)
+         
+         let width: CGFloat
+-        if self.unreadCount == 0 || self.isReordering || self.isEditing || self.isDisabled {
++        if !self.showsUnreadBadge || self.isReordering || self.isEditing || self.isDisabled {
+             if !self.isReordering {
+                 self.badgeContainerNode.alpha = 0.0
+             }
+@@ -489,6 +492,7 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
+     private let scrollNode: ASScrollNode
+     private let selectedBackgroundNode: ASImageNode
+     private var itemNodes: [ChatListFilterTabEntryId: ItemNode] = [:]
++    private var hidesBadgesAtLastUpdate = false
+     
+     public var tabSelected: ((ChatListFilterTabEntryId, Bool) -> Void)?
+     public var tabRequestedDeletion: ((ChatListFilterTabEntryId) -> Void)?
+@@ -684,6 +688,25 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
+         self.reorderingGesture = reorderingGesture
+         self.view.addGestureRecognizer(reorderingGesture)
+         reorderingGesture.isEnabled = false
++
++        NotificationCenter.default.addObserver(self, selector: #selector(self.refreshFolderBadgePreference(_:)), name: UIApplication.didBecomeActiveNotification, object: nil)
++    }
++
++    deinit {
++        NotificationCenter.default.removeObserver(self, name: UIApplication.didBecomeActiveNotification, object: nil)
++    }
++
++    @objc private func refreshFolderBadgePreference(_ notification: Notification) {
++        guard let params = self.currentParams, self.hidesBadgesAtLastUpdate != FolderBadgePreference().hidesBadges else {
++            return
++        }
++        self.update(
++            size: params.size, sideInset: params.sideInset, filters: params.filters,
++            selectedFilter: params.selectedFilter, isReordering: params.isReordering,
++            isEditing: params.isEditing, canReorderAllChats: params.canReorderAllChats,
++            filtersLimit: params.filtersLimit, transitionFraction: params.transitionFraction,
++            presentationData: params.presentationData, transition: .immediate
++        )
+     }
+     
+     private var previousSelectedAbsFrame: CGRect?
+@@ -752,6 +775,8 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
+         }
+         
+         var badgeAnimations: [ChatListFilterTabEntryId: BadgeAnimation] = [:]
++        let hidesBadges = FolderBadgePreference().hidesBadges
++        self.hidesBadgesAtLastUpdate = hidesBadges
+         
+         var reorderedFilters: [ChatListFilterTabEntry] = filters
+         if let reorderedItemIds = self.reorderedItemIds {
+@@ -814,8 +839,10 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
+                 }
+                 folderIndex += 1
+             }
+-            if !wasAdded && (itemNode.unreadCount != 0) != (unreadCount != 0) {
+-                badgeAnimations[filter.id] = (unreadCount != 0) ? .in : .out
++            // Keep the original unread count for accessibility and apply the preference only to the badge.
++            let showsUnreadBadge = FolderBadgePreference.showsBadge(unreadCount: unreadCount, hidesBadges: hidesBadges)
++            if !wasAdded && itemNode.showsUnreadBadge != showsUnreadBadge {
++                badgeAnimations[filter.id] = showsUnreadBadge ? .in : .out
+             }
+             
+             let selectionFraction: CGFloat
+@@ -829,7 +856,7 @@ public final class ChatListFilterTabContainerNode: ASDisplayNode {
+                 selectionFraction = 0.0
+             }
+             
+-            itemNode.updateText(strings: presentationData.strings, title: filter.title(strings: presentationData.strings), shortTitle: i == 0 ? filter.shortTitle(strings: presentationData.strings) : filter.title(strings: presentationData.strings), unreadCount: unreadCount, unreadHasUnmuted: unreadHasUnmuted, isNoFilter: isNoFilter, selectionFraction: selectionFraction, isEditing: isEditing, isReordering: isReordering, canReorderAllChats: canReorderAllChats, isDisabled: isDisabled, presentationData: presentationData, transition: itemNodeTransition)
++            itemNode.updateText(strings: presentationData.strings, title: filter.title(strings: presentationData.strings), shortTitle: i == 0 ? filter.shortTitle(strings: presentationData.strings) : filter.title(strings: presentationData.strings), unreadCount: unreadCount, unreadHasUnmuted: unreadHasUnmuted, showsUnreadBadge: showsUnreadBadge, isNoFilter: isNoFilter, selectionFraction: selectionFraction, isEditing: isEditing, isReordering: isReordering, canReorderAllChats: canReorderAllChats, isDisabled: isDisabled, presentationData: presentationData, transition: itemNodeTransition)
+         }
+         var removeKeys: [ChatListFilterTabEntryId] = []
+         for (id, _) in self.itemNodes {
