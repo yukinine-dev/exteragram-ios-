@@ -21,6 +21,7 @@ git -C "$src" submodule update --init --recursive --depth 1 --jobs 4
 git -C "$src" submodule status --recursive > "$work/gitlinks"
 ! grep -Eq '^[-+U]' "$work/gitlinks" || { echo 'Unresolved or changed submodule' >&2; exit 1; }
 python3 "$root/ios/tooling/upstream.py" apply "$src"
+python3 "$root/ios/tooling/tinylid_upgrade.py" upgrade-full "$src"
 cd "$src"
 # Make.py's build parser does not expose generateProject's switches. Add rules
 # only to this disposable workspace RC (without replacing upstream compiler flags).

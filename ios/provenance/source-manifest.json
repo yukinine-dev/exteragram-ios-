@@ -179,7 +179,30 @@
           "component": "third-party/tinylid/tinylid",
           "path": "tinylid.bin.gz",
           "git_blob_sha1": "bd9fb15e1a00b41bc23e5e8994e2f63b3ab2c83a",
-          "evidence": "At this pin no root license file or explicit license in README.md or Cargo.toml was identified. Check code/model rights and actual inclusion before redistribution."
+          "evidence": "At this pin no root license file or explicit license in README.md or Cargo.toml was identified. Check code/model rights and actual inclusion before redistribution. Author's later GPL-3.0-or-later source pin is selected explicitly for ETG full builds; this does not retroactively grant rights to the official baseline or independently clear the trained model."
+        }
+      ],
+      "downstream_dependency_overrides": [
+        {
+          "id": "tinylid",
+          "path": "third-party/tinylid/tinylid",
+          "url": "https://github.com/dkaraush/tinylid.git",
+          "upstream_commit": "dc720ee2289ff0cbf5959a888294be1b928ac072",
+          "upstream_tree": "b7ba30392891252f8dd678e78b7b69f69b1aa15d",
+          "commit": "64739ceb84a49d2b57bf2b017ac5a70cb6659a4f",
+          "tree": "cf407c65967486b2652ab8c0c396bd9954955adc",
+          "license": "GPL-3.0-or-later",
+          "notice_blob": "f288702d2fa16d3cdf0035b15a9fcbc552cd88e7",
+          "manifest_blob": "541004dce72001770c6ecf4b695d28ce201ad08e",
+          "unchanged_header_blob": "dd8b0c8439dfd0e5897090e2c840143c00d0806c",
+          "unchanged_model_blob": "bd9fb15e1a00b41bc23e5e8994e2f63b3ab2c83a",
+          "changed_paths": [
+            "Cargo.toml",
+            "LICENSE",
+            "src/kernels.rs"
+          ],
+          "source_url": "https://github.com/dkaraush/tinylid/tree/64739ceb84a49d2b57bf2b017ac5a70cb6659a4f",
+          "model_scope": "Model blob retained in source; pinned Telegram BUILD declares host-test-only model; not bundled in the main target. Model rights and actual inclusion still need release review."
         }
       ]
     }

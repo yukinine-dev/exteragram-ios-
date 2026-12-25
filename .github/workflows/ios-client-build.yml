@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - ios/device-build-preflight
+      - ios/tinylid-licensed-pin
     tags:
       - 'etg-ci-device-*'
       - 'etg-ci-simulator-*'
@@ -37,6 +38,13 @@ jobs:
           test "$rc" = 2
           python3 ios/tooling/upstream.py fetch-slice "$RUNNER_TEMP/upstream"
           python3 ios/tooling/upstream.py apply "$RUNNER_TEMP/upstream"
+      - name: Test licensed TinyLID revision and unchanged C ABI/model
+        run: |
+          set -eu
+          python3 ios/tooling/tinylid_upgrade.py test-checkout "$RUNNER_TEMP/tinylid"
+          rustc --version
+          cargo test --manifest-path "$RUNNER_TEMP/tinylid/Cargo.toml" --locked --offline --features c-api
+          cargo rustc --manifest-path "$RUNNER_TEMP/tinylid/Cargo.toml" --locked --offline --release --no-default-features --features std,c-api --lib --crate-type staticlib
   client:
     needs: contracts
     if: github.event_name == 'workflow_dispatch' || github.ref_type == 'tag'

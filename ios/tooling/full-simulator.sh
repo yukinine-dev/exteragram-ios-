@@ -33,7 +33,10 @@ udid=
 cleanup_sim() { if [ -n "$udid" ]; then xcrun simctl delete "$udid"; fi; }
 trap cleanup_sim EXIT
 for mode in upstream etg; do
-    if [ "$mode" = etg ]; then python3 "$root/ios/tooling/upstream.py" apply "$src"; fi
+    if [ "$mode" = etg ]; then
+        python3 "$root/ios/tooling/upstream.py" apply "$src"
+        python3 "$root/ios/tooling/tinylid_upgrade.py" upgrade-full "$src"
+    fi
     echo "::group::Build $mode //Telegram:Telegram (Simulator only)"
     python3 -u build-system/Make/Make.py --bazelUserRoot="$tmp/bazel" build --lock \
         --configurationPath="$tmp/config.json" --xcodeManagedCodesigning \
