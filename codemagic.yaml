@@ -1,0 +1,80 @@
+# Single manual trial. Before starting, confirm billing is off and at least
+# 120 free personal M2 minutes remain. No automatic triggers or exports.
+workflows:
+  etg-simulator-trial:
+    name: ETG simulator install check
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: "27.1"
+      vars:
+        CM_CLONE_DEPTH: "1"
+        CM_RECURSIVE_SUBMODULE_INIT: "false"
+    scripts:
+      - name: Verify the source and toolchain, build ETG and install in the simulator
+        script: |
+          #!/bin/bash
+          set -euo pipefail
+          stop() { printf 'STOP: %s\n' "$1" >&2; exit 2; }
+          cd "$CM_BUILD_DIR"
+
+          # cat-file reads the parent from the commit itself, even with clone depth 1.
+          parent=$(git cat-file -p HEAD | sed -n '1,/^$/s/^parent //p')
+          test "$parent" = 'fc4bcd85350dbbc92903f0b603da6ccd8a13dcb2' || stop 'Expected a one-commit trial on the reviewed foundation.'
+          test "$(git rev-parse HEAD:ios)" = 'a38a61ee814c58169a6ec60cdf713ac535a01d01' || stop 'The reviewed iOS tree differs.'
+          changes=$(git status --porcelain --untracked-files=normal -- .gitmodules ios)
+          test -z "$changes" || stop 'Unclean iOS sources.'
+          printf 'Building ETG simulator from %s\n' "$(git rev-parse HEAD)"
+
+          export DEVELOPER_DIR=/Applications/Xcode-27.1.app/Contents/Developer
+          test "$(uname -s)/$(uname -m)" = Darwin/arm64 || stop 'Requires an Apple Silicon Mac.'
+          version=$(xcodebuild -version)
+          printf '%s\n' "$version"
+          grep -Fxq 'Xcode 27.1' <<<"$version" || stop 'Wrong Xcode version.'
+          grep -Fxq 'Build version 27A9275' <<<"$version" || stop 'Wrong Xcode build.'
+          xcrun simctl list -j | python3 -c '
+          import json, sys
+          targets = json.load(sys.stdin)
+          if not any(r.get("identifier") == "com.apple.CoreSimulator.SimRuntime.iOS-27-0" and r.get("isAvailable") is True for r in targets["runtimes"]):
+              sys.exit("STOP: iOS 27.0 simulator runtime is unavailable.")
+          if not any(d.get("identifier") == "com.apple.CoreSimulator.SimDeviceType.iPhone-17" for d in targets["devicetypes"]):
+              sys.exit("STOP: iPhone 17 simulator type is unavailable.")
+          '
+
+          # The metal binary in Xcode may be a stub. Exercise the same simulator AIR
+          # target as WalletSticker, without executing the shader or touching the app.
+          (
+            SECONDS=0
+            work=$(mktemp -d "${TMPDIR:-/tmp}/etg-metal.XXXXXX")
+            trap 'rm -rf -- "$work"' EXIT
+            cat >"$work/probe.metal" <<'MSL'
+          #include <metal_stdlib>
+          using namespace metal;
+          kernel void etg_probe(device uint *out [[buffer(0)]], uint i [[thread_position_in_grid]]) { out[i] = i; }
+          MSL
+            metal_probe() {
+              local stem="$work/$1"
+              LC_ALL=C xcrun --sdk iphonesimulator metal -c -target air64-apple-ios15.0-simulator -ffast-math "$work/probe.metal" -o "$stem.air" || return 1
+              test -s "$stem.air" || { printf 'Metal emitted no AIR.\n' >&2; return 1; }
+              LC_ALL=C xcrun --sdk iphonesimulator metallib "$stem.air" -o "$stem.metallib" || return 1
+              test -s "$stem.metallib" || { printf 'Metal emitted no library.\n' >&2; return 1; }
+            }
+            if ! metal_probe before >"$work/first.log" 2>&1; then
+              cat "$work/first.log" >&2
+              grep -Fqi 'due to missing Metal Toolchain' "$work/first.log" || stop 'Unrelated Metal probe failure; no component download attempted.'
+              printf 'Missing Metal Toolchain. Installing via Xcode (one attempt, 15-minute limit).\n'
+              python3 - xcodebuild -downloadComponent metalToolchain <<'PY'
+          import subprocess, sys
+          try:
+              result = subprocess.run(sys.argv[1:], timeout=900)
+          except subprocess.TimeoutExpired:
+              sys.exit('STOP: Metal Toolchain install timed out; Bazel was not started.')
+          if result.returncode:
+              sys.exit('STOP: Metal Toolchain install failed (%d); Bazel was not started.' % result.returncode)
+          PY
+              metal_probe after || stop 'Metal probe still failed after install; Bazel was not started.'
+            fi
+            printf 'Metal preflight passed in %ss: compiled and linked for the iOS simulator.\n' "$SECONDS"
+          )
+
+          bash ios/tooling/client-build.sh simulator
